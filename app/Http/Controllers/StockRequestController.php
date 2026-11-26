@@ -30,7 +30,7 @@ class StockRequestController extends Controller
   public function getProductsBySupplier($supplier_id)
   {
     $products = Product::where('supplier_id', $supplier_id)
-      ->select('id', 'supplier_id', 'name', 'price', 'purchase_price')
+      ->select('id', 'supplier_id', 'name', 'price', 'purchase_price', 'barcode', 'sku')
       ->orderBy('name', 'asc')
       ->get();
 

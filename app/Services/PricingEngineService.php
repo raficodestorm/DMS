@@ -210,6 +210,7 @@ class PricingEngineService
             return [
                 'success' => true,
                 'items' => [],
+                'total_quantity' => 0,
                 'total_items' => 0,
                 'subtotal' => 0.0,
                 'subtotal_formatted' => '৳0',
@@ -251,6 +252,7 @@ class PricingEngineService
             return [
                 'success' => true,
                 'items' => [],
+                'total_quantity' => 0,
                 'total_items' => 0,
                 'subtotal' => 0.0,
                 'subtotal_formatted' => '৳0',
@@ -282,7 +284,7 @@ class PricingEngineService
             ->keyBy('id');
 
         $calculatedItems = [];
-        $totalItems = 0;
+        $totalQuantity = 0;
         $cartSubtotal = 0.0;
         $originalSubtotal = 0.0;
         $totalSavings = 0.0;
@@ -300,7 +302,7 @@ class PricingEngineService
 
             if ($calculated['success']) {
                 $calculatedItems[] = $calculated;
-                $totalItems += $calculated['quantity'];
+                $totalQuantity += (int) $calculated['quantity'];
                 $cartSubtotal += $calculated['subtotal'];
                 $originalSubtotal += $calculated['original_subtotal'];
                 $totalSavings += $calculated['total_savings'];
@@ -315,24 +317,35 @@ class PricingEngineService
         $allFreeShipping = !empty($calculatedItems) && collect($calculatedItems)->every(fn($item) => !empty($item['has_free_shipping']));
 
         $shippingFee = 0.0;
+        $baseShippingFee = 0.0;
+        $shippingMultiplier = 1;
         $shippingRateName = null;
         $isFreeShipping = false;
 
         if ($allFreeShipping) {
             $shippingFee = 0.0;
+            $baseShippingFee = 0.0;
+            $shippingMultiplier = 1;
             $isFreeShipping = true;
             $shippingFormatted = 'FREE 🎉';
             $shippingRateName = 'Free Shipping Offer';
         } else {
             $shippingRate = $this->getShippingRateForLocation($country, $city);
             if ($shippingRate) {
-                $shippingFee = (float) $shippingRate->base_rate;
+                $baseShippingFee = (float) $shippingRate->base_rate;
                 $shippingRateName = $shippingRate->name;
             } else {
                 // Fallback default shipping rate if location is not found in shipping_rates table
-                $shippingFee = 3000.0;
+                $baseShippingFee = 3000.0;
                 $shippingRateName = 'Standard Delivery';
             }
+
+            // Incremental shipping calculation rule based on TOTAL QUANTITY across all items:
+            // First 10 units: 1 base shipping fee
+            // Every 5 units (or fraction thereof) beyond 10 adds 1 additional base shipping fee
+            // (e.g. Total Qty 1-10: 1x, 11-15: 2x, 16-20: 3x, 21-25: 4x, etc.)
+            $shippingMultiplier = $totalQuantity > 10 ? 1 + (int) ceil(($totalQuantity - 10) / 5) : 1;
+            $shippingFee = $baseShippingFee * $shippingMultiplier;
             $shippingFormatted = '৳' . number_format(round($shippingFee), 0);
         }
 
@@ -341,7 +354,8 @@ class PricingEngineService
         return [
             'success' => true,
             'items' => $calculatedItems,
-            'total_items' => $totalItems,
+            'total_quantity' => $totalQuantity,
+            'total_items' => count($calculatedItems),
             'subtotal' => round($cartSubtotal),
             'subtotal_formatted' => '৳' . number_format(round($cartSubtotal), 0),
             'original_subtotal' => round($originalSubtotal),
@@ -349,6 +363,8 @@ class PricingEngineService
             'total_savings' => round($totalSavings),
             'total_savings_formatted' => '৳' . number_format(round($totalSavings), 0),
             'shipping_fee' => round($shippingFee),
+            'base_shipping_fee' => round($baseShippingFee),
+            'shipping_multiplier' => $shippingMultiplier,
             'shipping_formatted' => $shippingFormatted,
             'shipping_name' => $shippingRateName,
             'is_free_shipping' => $isFreeShipping,

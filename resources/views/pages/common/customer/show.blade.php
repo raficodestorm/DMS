@@ -65,6 +65,8 @@
             <i class="fa-solid fa-pen"></i>
         </a>
 
+        @if(auth()->user()->role !== 'sr')
+
         <form action="{{ route('customers.destroy', $customer) }}" method="POST" class="d-inline"
             onsubmit="return confirm('Are you sure?')">
             @csrf
@@ -73,6 +75,7 @@
                 <i class="fa-solid fa-trash"></i>
             </button>
         </form>
+        @endif
     </div>
 
 </div>

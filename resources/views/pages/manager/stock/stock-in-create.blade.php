@@ -11,27 +11,49 @@
     >
       @csrf
       
-      <div class="mb-3">
+      <div class="row align-items-center">
+
+    <div class="col-12 col-md-6 mb-2">
         <label>Select Supplier</label>
         <select name="supplier_id" class="input-form" required>
-          <option value="">--Choose a Supplier--</option>
-          @foreach($suppliers as $supplier)
-          <option value="{{ $supplier->id }}">{{ $supplier->company_name }}</option>
-          @endforeach
+            <option value="">--Choose a Supplier--</option>
+            @foreach($suppliers as $supplier)
+                <option value="{{ $supplier->id }}">{{ $supplier->company_name }}</option>
+            @endforeach
         </select>
-      </div>
+    </div>
 
-      <div class="mb-3" style="display: flex; align-items: center; gap: 15px; background: var(--background); padding: 10px 15px; border-radius: 10px; border: 1px solid var(--border-color);">
-        <label style="margin: 0; font-weight: 600; color: var(--primary); font-size: 0.95rem;">Do you want to add Tree Deduction :</label>
-        <div style="display: flex; align-items: center; gap: 15px;">
-          <label style="margin: 0; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text-main);">
-            <input type="radio" name="has_tree_deduction" value="yes" style="accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer;"> Yes
-          </label>
-          <label style="margin: 0; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text-main);">
-            <input type="radio" name="has_tree_deduction" value="no" checked style="accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer;"> No
-          </label>
+    <div class="col-12 col-md-6 mb-2">
+        <div style="display: flex; align-items: center; gap: 15px; background: var(--background); padding: 8px 15px; border-radius: 10px; border: 1px solid var(--border-color); min-height: 42px; margin-top: 32px;">
+
+            <label style="margin: 0; font-weight: 600; color: var(--primary); font-size: 0.95rem;">
+                Do you want to add Tree Deduction :
+            </label>
+
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <label style="margin: 0; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text-main);">
+                    <input type="radio" name="has_tree_deduction" value="yes" style="accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer;"> Yes
+                </label>
+
+                <label style="margin: 0; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text-main);">
+                    <input type="radio" name="has_tree_deduction" value="no" checked style="accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer;"> No
+                </label>
+            </div>
+
         </div>
-      </div>
+    </div>
+
+</div>
+
+        <div class="barcode-search-box mb-3">
+          <i class="fas fa-barcode barcode-icon"></i>
+          <input type="text"
+                 id="barcodeScannerInput"
+                 class="input-form barcode-scanner-input"
+                 placeholder="Scan Barcode or SKU & press Enter..."
+                 autocomplete="off"
+                 disabled>
+        </div>
 
       <div class="product-table-header" style="grid-template-columns: 2.5fr 1fr 1fr 1fr 1.2fr 50px;">
         <span>Product</span>
@@ -48,6 +70,8 @@
       <button type="button" class="p-add-more-btn" id="addMoreBtn" onclick="addRow()" disabled>
         <i class="fas fa-plus-circle"></i> Add New Product Row
       </button>
+
+      
 
       <div class="p-summary-card">
         <div class="p-net-total-box">
@@ -99,6 +123,59 @@
     padding: 8px 16px !important;
     font-size: 0.875rem !important;
     border-radius: 8px !important;
+  }
+
+  /* ── Action Bar: Barcode Search + Add Row Button ────────────── */
+  .stock-action-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+    margin-bottom: 10px;
+  }
+  .barcode-search-box {
+    position: relative;
+    flex: 1;
+  }
+  .barcode-search-box .barcode-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--primary);
+    font-size: 1.15rem;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .barcode-scanner-input {
+    width: 100% !important;
+    padding-left: 38px !important;
+    height: 40px !important;
+    border-radius: 8px !important;
+    border: 1.5px solid var(--border-color) !important;
+    background: var(--background) !important;
+    color: var(--text-main) !important;
+    font-size: 0.88rem !important;
+    transition: all 0.2s ease;
+  }
+  .barcode-scanner-input:focus {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px rgba(108, 71, 255, 0.15) !important;
+    background: #fff !important;
+  }
+  .barcode-scanner-input:disabled {
+    background: var(--background) !important;
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .stock-action-bar .p-add-more-btn {
+    width: auto !important;
+    white-space: nowrap !important;
+    height: 40px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
   }
   .p-summary-card {
     margin-top: 18px !important;
@@ -226,6 +303,15 @@
       letter-spacing: .5px !important;
       margin-bottom: 5px !important;
     }
+
+    .stock-action-bar {
+      flex-direction: column !important;
+      align-items: stretch !important;
+    }
+    .stock-action-bar .p-add-more-btn {
+      width: 100% !important;
+      justify-content: center !important;
+    }
   }
 </style>
 
@@ -273,9 +359,14 @@
 
             if (products.length > 0) {
               $('#addMoreBtn').prop('disabled', false);
+              $('#barcodeScannerInput').prop('disabled', false).val('');
               window.addRow();
+              setTimeout(() => {
+                $('#barcodeScannerInput').focus();
+              }, 150);
             } else {
               $('#addMoreBtn').prop('disabled', true);
+              $('#barcodeScannerInput').prop('disabled', true).val('');
               alert('This supplier has no products available!');
             }
             window.calculateNetTotal();
@@ -283,12 +374,26 @@
           error: function (xhr) {
             console.error(xhr.responseText);
             $('#addMoreBtn').prop('disabled', true);
+            $('#barcodeScannerInput').prop('disabled', true).val('');
             alert('Error loading products.');
           }
         });
       } else {
         productWrapper.empty();
+        $('#addMoreBtn').prop('disabled', true);
+        $('#barcodeScannerInput').prop('disabled', true).val('');
         window.calculateNetTotal();
+      }
+    });
+
+    /* ── Barcode Scanner Keydown (Enter to scan & add) ─ */
+    $('#barcodeScannerInput').on('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const code = $(this).val().trim();
+        if (!code) return;
+
+        handleBarcodeScan(code);
       }
     });
 
@@ -359,7 +464,10 @@
       ? currentSupplierProducts
       : (trimmed.length >= 2
           ? currentSupplierProducts.filter(p =>
-              p.name.toLowerCase().includes(trimmed))
+              p.name.toLowerCase().includes(trimmed) ||
+              (p.barcode && p.barcode.toString().toLowerCase().includes(trimmed)) ||
+              (p.sku && p.sku.toString().toLowerCase().includes(trimmed))
+            )
           : null);
 
     $dropdown.empty();
@@ -486,6 +594,137 @@
     $row.find('.subtotal').val((rate * qty).toFixed(2));
     window.calculateNetTotal();
   });
+
+  /* ── Handle Barcode / SKU Scan ────────────────────── */
+  function handleBarcodeScan(code) {
+    if (!currentSupplierProducts || currentSupplierProducts.length === 0) {
+      alert('Please select a supplier first!');
+      return;
+    }
+
+    const cleanCode = code.toLowerCase();
+
+    // 1. Exact match on barcode
+    let product = currentSupplierProducts.find(p =>
+      p.barcode && p.barcode.toString().trim().toLowerCase() === cleanCode
+    );
+
+    // 2. Exact match on SKU
+    if (!product) {
+      product = currentSupplierProducts.find(p =>
+        p.sku && p.sku.toString().trim().toLowerCase() === cleanCode
+      );
+    }
+
+    // 3. Exact match on ID
+    if (!product) {
+      product = currentSupplierProducts.find(p =>
+        p.id && p.id.toString() === code.trim()
+      );
+    }
+
+    // 4. Exact match on Product Name (case-insensitive)
+    if (!product) {
+      product = currentSupplierProducts.find(p =>
+        p.name && p.name.trim().toLowerCase() === cleanCode
+      );
+    }
+
+    // 5. Partial match on Product Name (if single match)
+    if (!product) {
+      const partialMatches = currentSupplierProducts.filter(p =>
+        p.name && p.name.toLowerCase().includes(cleanCode)
+      );
+      if (partialMatches.length === 1) {
+        product = partialMatches[0];
+      }
+    }
+
+    if (!product) {
+      alert(`Product with barcode/SKU "${code}" not found for this supplier!`);
+      $('#barcodeScannerInput').select().focus();
+      return;
+    }
+
+    addProductToTable(product);
+    $('#barcodeScannerInput').val('').focus();
+  }
+
+  /* ── Add Scanned Product into Table Row ───────────── */
+  function addProductToTable(product) {
+    // 1. If product is already in an existing row -> increment quantity by 1
+    let $existingRow = null;
+    $('.product-row').each(function () {
+      const rowProdId = $(this).find('.ps-hidden-id').val();
+      if (rowProdId && rowProdId.toString() === product.id.toString()) {
+        $existingRow = $(this);
+        return false;
+      }
+    });
+
+    if ($existingRow) {
+      const $qtyInput = $existingRow.find('.qty');
+      const currentQty = parseFloat($qtyInput.val()) || 0;
+      $qtyInput.val(currentQty + 1);
+      window.updateRow($qtyInput[0]);
+
+      // Flash highlight
+      $existingRow.css('transition', 'background-color 0.3s ease')
+                  .css('background-color', 'rgba(108, 71, 255, 0.15)');
+      setTimeout(() => {
+        $existingRow.css('background-color', '');
+      }, 700);
+      return;
+    }
+
+    // 2. Check if there is an unselected/empty row
+    let $targetRow = null;
+    $('.product-row').each(function () {
+      const rowProdId = $(this).find('.ps-hidden-id').val();
+      if (!rowProdId) {
+        $targetRow = $(this);
+        return false;
+      }
+    });
+
+    // 3. If no empty row exists, add a new row
+    if (!$targetRow) {
+      window.addRow();
+      $targetRow = $('#product-wrapper .product-row').last();
+    }
+
+    // 4. Populate $targetRow with the product data
+    const $wrapper = $targetRow.find('.product-search-wrapper');
+    $wrapper.find('.ps-hidden-id').val(product.id);
+    $wrapper.find('.product-search-input').val(product.name).css('border', '');
+    $wrapper.find('.product-search-dropdown').removeClass('open');
+
+    // Store base price
+    const basePrice = parseFloat(product.price) || 0;
+    $targetRow.data('base-price', basePrice);
+
+    // Calculate purchase rate
+    const treePct = parseFloat($targetRow.find('.tree-ded').val()) || 0;
+    const rate    = calculatePurchaseRate(basePrice, treePct);
+
+    const $qtyInput = $targetRow.find('.qty');
+    if (!$qtyInput.val() || parseFloat($qtyInput.val()) <= 0) {
+      $qtyInput.val(1);
+    }
+    const qty = parseFloat($qtyInput.val()) || 1;
+
+    $targetRow.find('.rate').val(rate.toFixed(2));
+    $targetRow.find('.subtotal').val((rate * qty).toFixed(2));
+
+    window.calculateNetTotal();
+
+    // Flash highlight
+    $targetRow.css('transition', 'background-color 0.3s ease')
+              .css('background-color', 'rgba(108, 71, 255, 0.15)');
+    setTimeout(() => {
+      $targetRow.css('background-color', '');
+    }, 700);
+  }
 
   /* ── addRow ──────────────────────────────────────── */
   window.addRow = function () {

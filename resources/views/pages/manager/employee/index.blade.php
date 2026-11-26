@@ -12,9 +12,9 @@
             <div style="background: rgba(49, 49, 255, 0.08); color: var(--primary); padding: 8px 16px; border-radius: 20px; font-weight: 700; font-size: 0.9rem; border: 1px solid rgba(49, 49, 255, 0.2);">
                 <i class="fas fa-id-badge me-1"></i> Total Employees: <span id="totalEmployeeCount">0</span>
             </div>
-            <a href="{{ route('manager.employees.create') }}" class="btn-smart btn-blue">
+            <!-- <a href="{{ route('manager.employees.create') }}" class="btn-smart btn-blue">
                 <i class="fas fa-plus me-1"></i> Add New Employee
-            </a>
+            </a> -->
         </div>
     </div>
 

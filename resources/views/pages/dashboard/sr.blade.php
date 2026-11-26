@@ -240,7 +240,7 @@
       <span>Return</span>
     </a>
 
-    <a href="{{ route('sr.order.all') }}" class="icon-item">
+    <a href="{{ route('sr.order.index') }}" class="icon-item">
       <div class="icon-circle bg-all-orders"><i class="fas fa-list-check"></i></div>
       <span>All Orders</span>
     </a>

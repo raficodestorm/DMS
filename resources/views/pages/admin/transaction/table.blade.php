@@ -43,7 +43,7 @@
     @if($payment->status == 'complete')
 
     <span class="status-active-badge" style="background:#ecfdf5; color:#15803d; border:1px solid #bbf7d0;">
-      ● Completed
+      ● {{ in_array($payment->type, ['buy', 'purchase']) || !in_array($payment->type, ['pay', 'return', 'opening_balance']) ? 'Delivered' : 'Completed' }}
     </span>
 
     @else

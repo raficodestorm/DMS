@@ -131,30 +131,20 @@
       </li>
 
 
-
-      <!-- Payment -->
-      <li class="nav-item {{ request()->routeIs('sr.payments.*') ? 'open' : '' }}">
-        <div class="nav-link has-dropdown {{ isActive('sr.payments.*') }}">
+      <!-- Make payment -->
+      <li class="nav-item">
+        <a href="{{ route('sr.payments.create') }}" class="nav-link {{ isActive('sr.payments.create') }}">
           <i class="fas fa-money-bill-transfer"></i>
-          <span>payments</span>
-          <i class="fas fa-chevron-down arrow"></i>
-        </div>
+          <span>Make Payment</span>
+        </a>
+      </li>
 
-        <ul class="sub-menu" style="{{ isOpen('sr.payments.*') }}">
-          <li>
-            <a href="{{ route('sr.payments.create') }}" class="sub-link {{ isActive('sr.payments.create') }}">
-              <i class="fas fa-user-plus me-1"></i> Create payment
-            </a>
-          </li>
-
-          <li>
-            <a href="{{ route('sr.payments.index') }}" class="sub-link {{ isActive('sr.payments.index') }}">
-              <i class="fas fa-users-cog me-1"></i> All Transactions
-            </a>
-          </li>
-
-
-        </ul>
+      <!-- Customer Ledger -->
+      <li class="nav-item">
+        <a href="{{ route('sr.payments.index') }}" class="nav-link {{ isActive('sr.payments.index') }}">
+          <i class="fas fa-book"></i>
+          <span>Customer Ledger</span>
+        </a>
       </li>
 
       <!-- Product Return -->

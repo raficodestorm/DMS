@@ -320,13 +320,17 @@
 
 
     <div class="nav-right">
+    <a href="{{ route('manager.retail.pos') }}" style="border: none; background: none; color: var(--accent);"  title="pos">
+        <i class="fas fa-cash-register me-1"></i>
+      </a>
 
-    {{-- Calculator Toggle --}}
+    <!-- Calculator Toggle -->
       <button class="theme-toggle" onclick="toggleCalculator(event)" title="Calculator">
         <i class="fa-solid fa-calculator"></i>
       </button>
 
-      {{-- Notifications --}}
+  
+      <!-- Notifications -->
       <div class="notification-wrapper">
         <div class="notification-icon" id="notifBtn" onclick="toggleNotifDropdown(event)">
           <i class="fas fa-bell"></i>

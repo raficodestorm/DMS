@@ -78,6 +78,7 @@ class EmployeeController extends Controller
             'email' => 'nullable|email|max:100',
             'address' => 'required|string|max:255',
             'photo' => 'nullable|image|max:2048',
+            'salary' => 'nullable|numeric|min:0',
         ]);
 
         // photo upload
@@ -133,6 +134,7 @@ class EmployeeController extends Controller
             'email' => 'nullable|email|max:100',
             'address' => 'required|string|max:255',
             'photo' => 'nullable|image|max:2048',
+            'salary' => 'nullable|numeric|min:0',
         ]);
 
         if ($request->hasFile('photo')) {

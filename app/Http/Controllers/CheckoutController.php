@@ -113,14 +113,33 @@ class CheckoutController extends Controller
         $country = $request->input('country');
         $city = $request->input('city');
 
+        $items = $request->input('items');
+        if (is_string($items)) {
+            $items = json_decode($items, true) ?? [];
+        }
+
+        if (is_array($items) && !empty($items)) {
+            $quantity = 0;
+            foreach ($items as $item) {
+                $quantity += max(1, (int) ($item['quantity'] ?? $item['qty'] ?? 1));
+            }
+        } else {
+            $quantity = (int) $request->input('total_quantity', $request->input('total_qty', $request->input('quantity', $request->input('total_items', 1))));
+        }
+
         $rate = $this->pricingEngine->getShippingRateForLocation($country, $city);
+        $baseRate = $rate ? (float) $rate->base_rate : 3000.0;
+        $multiplier = $quantity > 10 ? 1 + (int) ceil(($quantity - 10) / 5) : 1;
 
         return response()->json([
-            'success'   => true,
-            'base_rate' => $rate ? (float) $rate->base_rate : 3000.0,
-            'name'      => $rate ? $rate->name : 'Standard Delivery',
-            'country'   => $rate ? $rate->country : $country,
-            'city'      => $rate ? $rate->city : $city,
+            'success'          => true,
+            'base_rate'        => $baseRate * $multiplier,
+            'single_base_rate' => $baseRate,
+            'multiplier'       => $multiplier,
+            'total_quantity'   => $quantity,
+            'name'             => $rate ? $rate->name : 'Standard Delivery',
+            'country'          => $rate ? $rate->country : $country,
+            'city'             => $rate ? $rate->city : $city,
         ]);
     }
 
@@ -214,6 +233,10 @@ class CheckoutController extends Controller
                 $productIds = collect($cartCalculation['items'])->pluck('product_id')->unique();
                 $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
 
+                // Shipping fee is added to profit of the first item
+                $shippingFee = (float) ($cartCalculation['shipping_fee'] ?? 0);
+                $isFirstItem = true;
+
                 foreach ($cartCalculation['items'] as $item) {
                     $productId = $item['product_id'];
                     $qty = (int) $item['quantity'];
@@ -222,6 +245,12 @@ class CheckoutController extends Controller
                     $purchasePrice = (float) ($product->purchase_price ?? 0);
                     $totalPurchaseCost = round($purchasePrice * $qty, 2);
                     $profit = round($item['subtotal'] - $totalPurchaseCost, 2);
+
+                    // Add full shipping fee to profit of the first order item
+                    if ($isFirstItem) {
+                        $profit = round($profit + $shippingFee, 2);
+                        $isFirstItem = false;
+                    }
 
                     OrderItem::create([
                         'order_id'              => $order->id,

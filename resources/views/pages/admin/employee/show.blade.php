@@ -40,6 +40,10 @@
                 <span class="i-value">{{ $employee->address }}</span>
             </div>
             <div class="info-group">
+                <span class="i-label">Salary</span>
+                <span class="i-value">{{ number_format($employee->salary, 2) }}</span>
+            </div>
+            <div class="info-group">
                 <span class="i-label">Created at</span>
                 <span class="i-value">{{ $employee->created_at->format('d M Y, h:i A') }}</span>
             </div>

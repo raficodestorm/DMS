@@ -17,6 +17,7 @@ class Employee extends Model
         'email',
         'address',
         'photo',
+        'salary',
     ];
 
     public function user()

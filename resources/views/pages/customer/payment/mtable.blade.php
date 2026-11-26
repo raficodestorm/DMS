@@ -11,6 +11,8 @@
       <p>
         @if($payment->type == 'pay')
         <span style="color:var(--primary); font-weight:600;">Payment</span>
+        @elseif($payment->type == 'return')
+        <span style="color:#dc2626; font-weight:600;">Return</span>
         @else
         <span style="color:#7c3aed; font-weight:600;">Purchase</span>
         @endif
@@ -22,7 +24,7 @@
     <div><span>Status</span>
       <p>
         @if($payment->status == 'complete')
-        <span style="color:#16a34a;">● Completed</span>
+        <span style="color:#16a34a;">● {{ in_array($payment->type, ['buy', 'purchase']) || !in_array($payment->type, ['pay', 'return', 'opening_balance']) ? 'Delivered' : 'Completed' }}</span>
         @else
         <span style="color:#f59e0b;">● Pending</span>
         @endif

@@ -122,10 +122,10 @@ GLOBAL
   .category-card {
     background: var(--section-bg);
     border: 1px solid var(--border-color);
-    border-radius: 16px;
-    padding: 24px 16px;
+    border-radius: 14px;
+    padding: 16px 10px;
     text-align: center;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -133,48 +133,63 @@ GLOBAL
     justify-content: center;
     text-decoration: none;
     position: relative;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
   }
 
   .category-card:hover {
-    transform: translateY(-6px);
+    transform: translateY(-4px);
     border-color: var(--primary);
-    box-shadow: 0 12px 24px rgba(49, 49, 255, 0.08);
+    box-shadow: 0 10px 22px rgba(49, 49, 255, 0.09);
   }
 
   .category-img-wrapper {
-    width: 64px;
-    height: 64px;
-    border-radius: 14px;
-    background: var(--primary-soft);
+    width: 58px;
+    height: 58px;
+    border-radius: 16px;
+    /* background: var(--primary-soft, rgba(49, 49, 255, 0.05)); */
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     overflow: hidden;
-    border: 1px solid var(--border-color);
-    transition: transform 0.3s ease;
+    /* border: 1px solid rgba(49, 49, 255, 0.08); */
+    transition: all 0.25s ease;
   }
 
   .category-card:hover .category-img-wrapper {
     transform: scale(1.08);
+    background: rgba(49, 49, 255, 0.1);
   }
 
   .category-img-wrapper img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    border-radius: inherit;
   }
 
   .category-img-wrapper i {
-    font-size: 24px;
+    font-size: 22px;
     color: var(--primary);
+    transition: transform 0.25s ease;
+  }
+
+  .category-card:hover .category-img-wrapper i {
+    transform: scale(1.1);
   }
 
   .category-title {
-    font-size: 15px;
+    font-size: 13.5px;
     font-weight: 600;
     color: var(--text-main);
-    margin: 0 0 4px 0;
+    margin: 0 0 3px 0;
+    width: 100%;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-word;
     transition: color 0.2s ease;
   }
 
@@ -183,10 +198,57 @@ GLOBAL
   }
 
   .category-count {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     color: var(--text-muted);
     margin: 0;
+    white-space: nowrap;
+    opacity: 0.85;
+  }
+
+  @media (max-width: 768px) {
+    .category-card {
+      padding: 10px 4px;
+      border-radius: 12px;
+    }
+    .category-img-wrapper {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      margin-bottom: 6px;
+    }
+    .category-img-wrapper i {
+      font-size: 18px;
+    }
+    .category-title {
+      font-size: 11.5px;
+      margin-bottom: 2px;
+    }
+    .category-count {
+      font-size: 9.5px;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .category-card {
+      padding: 8px 3px;
+      border-radius: 10px;
+    }
+    .category-img-wrapper {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      margin-bottom: 5px;
+    }
+    .category-img-wrapper i {
+      font-size: 16px;
+    }
+    .category-title {
+      font-size: 10.5px;
+    }
+    .category-count {
+      font-size: 9px;
+    }
   }
 
 
@@ -382,7 +444,7 @@ GLOBAL
   }
 
   /* ======================
-TRUST
+  TRUST
 ====================== */
 
   .trust-card {
@@ -464,20 +526,20 @@ TRUST
 
     <h3 class="section-title">Shop By Category</h3>
 
-    <div class="row g-3 g-md-4 justify-content-center">
+    <div class="row row-cols-4 row-cols-sm-4 row-cols-md-4 row-cols-lg-6 g-2 g-md-3 justify-content-center">
 
       @forelse($featuredCategories ?? [] as $cat)
-      <div class="col-xl-3 col-lg-4 col-md-4 col-6">
-        <a href="{{ route('shop') }}?category={{ $cat->id }}" class="category-card" style="text-decoration: none; color: inherit; display: flex;">
+      <div class="col">
+        <a href="{{ route('shop') }}?category={{ $cat->id }}" class="category-card" title="{{ $cat->name }}">
           <div class="category-img-wrapper">
             @if(!empty($cat->image))
-              <img src="{{ asset($cat->image) }}" alt="{{ $cat->name }}">
+              <img src="{{ asset($cat->image) }}" alt="{{ $cat->name }}" loading="lazy">
             @else
               <i class="fas fa-layer-group"></i>
             @endif
           </div>
           <h6 class="category-title">{{ $cat->name }}</h6>
-          <p class="category-count">{{ $cat->products_count ?? 0 }} {{ Str::plural('Product', $cat->products_count ?? 0) }}</p>
+          <!-- <p class="category-count">{{ $cat->products_count ?? 0 }} {{ Str::plural('Product', $cat->products_count ?? 0) }}</p> -->
         </a>
       </div>
       @empty

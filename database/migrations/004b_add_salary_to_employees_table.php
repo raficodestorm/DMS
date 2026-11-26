@@ -11,8 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->json('permissions')->nullable()->after('role');
+        Schema::table('employees', function (Blueprint $table) {
+            $table->decimal('salary', 10, 2)->nullable()->after('address');
         });
     }
 
@@ -21,8 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn('permissions');
+        Schema::table('employees', function (Blueprint $table) {
+            $table->dropColumn('salary');
         });
     }
 };

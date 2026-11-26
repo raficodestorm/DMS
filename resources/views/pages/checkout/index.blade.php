@@ -241,7 +241,7 @@
         <div class="summary-breakdown">
           
           <div class="breakdown-row">
-            <span class="breakdown-label">Items</span>
+            <span class="breakdown-label">Total Qty</span>
             <span class="breakdown-value" id="summaryItemsCount">0</span>
           </div>
 
@@ -256,7 +256,7 @@
           </div>
 
           <div class="breakdown-row">
-            <span class="breakdown-label">Shipping</span>
+            <span class="breakdown-label" id="summaryShippingLabel">Shipping</span>
             <span class="breakdown-value" id="summaryShipping">৳0</span>
           </div>
 
@@ -1101,7 +1101,8 @@
       </div>
     `).join('');
 
-    if (countEl) countEl.textContent = data.total_items;
+    const totalQty = data.total_quantity !== undefined ? data.total_quantity : (data.total_items || 0);
+    if (countEl) countEl.textContent = totalQty;
     if (subtotalEl) subtotalEl.textContent = data.subtotal_formatted;
 
     if (data.total_savings > 0) {
@@ -1109,6 +1110,15 @@
       if (savingsEl) savingsEl.textContent = '-' + data.total_savings_formatted;
     } else {
       if (savingsRow) savingsRow.style.display = 'none';
+    }
+
+    const shippingLabelEl = document.getElementById('summaryShippingLabel');
+    if (shippingLabelEl) {
+      if (!data.is_free_shipping && data.shipping_multiplier > 1) {
+        shippingLabelEl.innerHTML = `Shipping <small class="text-muted" style="font-size: 11px; font-weight: normal;">(Total Qty: ${totalQty})</small>`;
+      } else {
+        shippingLabelEl.textContent = 'Shipping';
+      }
     }
 
     if (shippingEl) {

@@ -63,6 +63,12 @@
                 </select>
             </div>
 
+            <div class="col-md-6">
+                <label>Salary (৳)</label>
+                <input class="input-form" name="salary" type="number" step="0.01" min="0" placeholder="0.00" value="{{ old('salary', $employee->salary) }}">
+                @error('salary')<div class="error-text">{{ $message }}</div>@enderror
+            </div>
+
             <div class="photo-upload col-12">
                 <div class="upload-left">
                     <label>Profile Picture</label>

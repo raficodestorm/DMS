@@ -6,6 +6,11 @@
     if (localStorage.getItem('theme') === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
     }
+    try {
+      if (sessionStorage.getItem('site_preloader_shown')) {
+        document.documentElement.classList.add('no-preloader');
+      }
+    } catch (e) {}
   </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -43,6 +48,10 @@
 
   @if(request()->is('/') || request()->routeIs('home-page'))
   <style>
+    html.no-preloader #preloader {
+      display: none !important;
+    }
+
     #preloader {
       position: fixed;
       inset: 0;
@@ -148,11 +157,31 @@
 
   @if(request()->is('/') || request()->routeIs('home-page'))
   <script>
-    window.addEventListener("load", () => {
-      setTimeout(() => {
+    (function () {
+      var alreadyShown = false;
+      try {
+        alreadyShown = sessionStorage.getItem('site_preloader_shown');
+      } catch (e) {}
+
+      if (alreadyShown) {
         document.body.classList.add("loaded");
-      }, 2000);
-    });
+      } else {
+        window.addEventListener("load", function () {
+          setTimeout(function () {
+            document.body.classList.add("loaded");
+            try {
+              sessionStorage.setItem('site_preloader_shown', 'true');
+            } catch (e) {}
+          }, 2000);
+        });
+      }
+    })();
+  </script>
+  @else
+  <script>
+    try {
+      sessionStorage.setItem('site_preloader_shown', 'true');
+    } catch (e) {}
   </script>
   @endif
 

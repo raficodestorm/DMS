@@ -91,7 +91,7 @@ $isReturn = $payment->type == 'return';
 
           @if($payment->status == 'complete')
           <span style="color:#16a34a;font-weight:700;">
-            ● Completed
+            ● {{ $isPurchase ? 'Delivered' : 'Completed' }}
           </span>
 
           @elseif($payment->status == 'pending')
