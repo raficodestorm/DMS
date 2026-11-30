@@ -118,6 +118,7 @@ Route::prefix('manager')->name('manager.')->middleware(['auth', 'role:manager'])
 
 
   Route::get('/payments', [PaymentController::class, 'indexForManager'])->name('payments.index');
+  Route::get('/payments/ledger/pdf', [PaymentController::class, 'downloadManagerLedgerPdf'])->name('payments.ledger.pdf');
   Route::get('/payments/data', [PaymentController::class, 'fetchManagerPaymentsData'])->name('payments.index.data');
   Route::get('/payments/create', [PaymentController::class, 'create'])->name('payments.create');
   Route::post('/payments', [PaymentController::class, 'managerStore'])->name('payments.store');
@@ -152,6 +153,7 @@ Route::prefix('manager')->name('manager.')->middleware(['auth', 'role:manager'])
 
   // Supplier Transactions for Manager
   Route::get('/supplier-transactions', [SupplierTransactionController::class, 'indexForManager'])->name('supplier-transactions.index');
+  Route::get('/supplier-transactions/ledger/pdf', [SupplierTransactionController::class, 'downloadManagerLedgerPdf'])->name('supplier-transactions.ledger.pdf');
   Route::get('/supplier-transactions/data', [SupplierTransactionController::class, 'fetchManagerSupplierTransactionsData'])->name('supplier-transactions.index.data');
   Route::get('/supplier-transactions/{id}', [SupplierTransactionController::class, 'showForManager'])->name('supplier-transactions.show');
   Route::get('/products/barcode-print', [ProductController::class, 'barcodePrintForManager'])->name('products.barcode');

@@ -294,7 +294,7 @@ class OrderManagerController extends Controller
           'amount'      => $order->net_total,
           'due_before_transaction' => $dueBeforeTransaction,
           'due_after_transaction'  => $dueAfterTransaction,
-          'status'      => "complete",
+          'status'      => "delivered",
           'note'        => 'Order confirmed BRS' . $order->id,
         ]);
 

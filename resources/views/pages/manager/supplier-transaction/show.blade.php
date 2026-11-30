@@ -48,7 +48,7 @@
       <div class="info-group">
         <span class="i-label">Contact Person</span>
         <span class="i-value">
-          {{ $transaction->supplier->contact_person ?? 'N/A' }}
+          {{ $transaction->supplier->name ?? 'N/A' }}
           @if($transaction->supplier?->phone)
             <small class="text-muted">({{ $transaction->supplier->phone }})</small>
           @endif

@@ -20,8 +20,8 @@ class UserSeeder extends Seeder
 
         $users = [
             [
-                'fullname' => 'Mr. Admin',
-                'username' => 'admin',
+                'fullname' => 'Md. Sarwar Hossain',
+                'username' => 'amiadmin',
                 'email' => 'relectricbdofficial@gmail.com',
                 'password' => Hash::make('33333333'),
                 'role' => 'admin',

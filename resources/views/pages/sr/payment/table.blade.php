@@ -40,16 +40,22 @@
   </td>
 
   <td>
-    @if($payment->status == 'complete')
+    @if($payment->status == 'delivered')
 
     <span class="status-active-badge" style="background:#ecfdf5; color:#15803d; border:1px solid #bbf7d0;">
-      ● {{ in_array($payment->type, ['buy', 'purchase']) || !in_array($payment->type, ['pay', 'return', 'opening_balance']) ? 'Delivered' : 'Completed' }}
+   Delivered
+    </span>
+
+    @elseif($payment->status == 'complete')
+
+    <span class="status-active-badge" style="background:#ecfdf5; color:#15803d; border:1px solid #bbf7d0;">
+ Completed
     </span>
 
     @else
 
     <span class="status-inactive-badge" style="background:#fffbeb; color:#d97706; border:1px solid #fde68a;">
-      ● Pending
+      Pending
     </span>
 
     @endif

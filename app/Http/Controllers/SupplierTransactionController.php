@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class SupplierTransactionController extends Controller
 {
@@ -23,17 +24,8 @@ class SupplierTransactionController extends Controller
     return view('pages.manager.supplier-transaction.index', compact('suppliers'));
   }
 
-  /**
-   * Fetch Supplier transactions data for Manager via AJAX with filters.
-   */
-  public function fetchManagerSupplierTransactionsData(Request $request)
+  private function applyManagerLedgerFilters($query, Request $request): void
   {
-    $manager = auth()->user();
-
-    $query = SupplierTransaction::with(['supplier', 'branch', 'stock_in_request', 'stockCut'])
-      ->where('branch_id', $manager->branch_id)
-      ->latest();
-
     if ($request->filled('search')) {
       $search = trim($request->search);
 
@@ -45,8 +37,7 @@ class SupplierTransactionController extends Controller
 
         $q->where('id', 'like', "%{$search}%")
           ->orWhereHas('supplier', function ($supplier) use ($search) {
-            $supplier->where('company_name', 'like', "%{$search}%")
-                     ->orWhere('name', 'like', "%{$search}%");
+            $supplier->where('company_name', 'like', "%{$search}%");
           });
       });
     }
@@ -66,6 +57,20 @@ class SupplierTransactionController extends Controller
     if ($request->filled('to_date')) {
       $query->whereDate('created_at', '<=', $request->to_date);
     }
+  }
+
+  /**
+   * Fetch Supplier transactions data for Manager via AJAX with filters.
+   */
+  public function fetchManagerSupplierTransactionsData(Request $request)
+  {
+    $manager = auth()->user();
+
+    $query = SupplierTransaction::with(['supplier', 'branch', 'stock_in_request', 'stockCut'])
+      ->where('branch_id', $manager->branch_id)
+      ->latest();
+
+    $this->applyManagerLedgerFilters($query, $request);
 
     $totalCount   = $query->count();
     $transactions = $query->paginate(15)->withQueryString();
@@ -76,6 +81,37 @@ class SupplierTransactionController extends Controller
       'pagination'  => (string) $transactions->links(),
       'total'       => $totalCount,
     ]);
+  }
+
+  public function downloadManagerLedgerPdf(Request $request)
+  {
+    $manager = auth()->user();
+
+    $query = SupplierTransaction::with(['supplier', 'branch', 'stock_in_request', 'stockCut'])
+      ->where('branch_id', $manager->branch_id)
+      ->latest();
+
+    $this->applyManagerLedgerFilters($query, $request);
+
+    $transactions = $query->get();
+
+    $filters = [
+      'search'   => $request->search,
+      'branch'   => $manager->branch?->name,
+      'supplier' => $request->filled('supplier_id') ? (Supplier::find($request->supplier_id)?->company_name ?? $request->supplier_id) : null,
+      'type'     => $request->type,
+      'from'     => $request->from_date,
+      'to'       => $request->to_date,
+    ];
+
+    $hasFilters  = collect($filters)->except(['branch'])->filter()->isNotEmpty();
+    $filterLabel = $hasFilters ? 'Filtered Report' : 'Full Ledger Report';
+
+    $pdf = Pdf::loadView('pages.admin.supplier-transaction.pdf', compact('transactions', 'filters', 'hasFilters', 'filterLabel'))
+      ->setPaper('a4', 'landscape');
+
+    $filename = 'supplier-ledger-' . now()->format('Y-m-d-His') . '.pdf';
+    return $pdf->download($filename);
   }
 
   public function showForManager($id)
@@ -101,10 +137,8 @@ class SupplierTransactionController extends Controller
     return view('pages.admin.supplier-transaction.index', compact('branches', 'suppliers'));
   }
 
-  public function fetchSupplierTransactionsIndexData(Request $request)
+  private function applyAdminLedgerFilters($query, Request $request): void
   {
-    $query = SupplierTransaction::with(['supplier', 'branch', 'stock_in_request', 'stockCut'])->latest();
-
     if ($request->filled('search')) {
       $search = trim($request->search);
 
@@ -116,8 +150,7 @@ class SupplierTransactionController extends Controller
 
         $q->where('id', 'like', "%{$search}%")
           ->orWhereHas('supplier', function ($supplier) use ($search) {
-            $supplier->where('company_name', 'like', "%{$search}%")
-                     ->orWhere('contact_person', 'like', "%{$search}%");
+            $supplier->where('company_name', 'like', "%{$search}%");
           })
           ->orWhereHas('branch', function ($branch) use ($search) {
             $branch->where('name', 'like', "%{$search}%");
@@ -148,6 +181,12 @@ class SupplierTransactionController extends Controller
     if ($request->filled('to_date')) {
       $query->whereDate('created_at', '<=', $request->to_date);
     }
+  }
+
+  public function fetchSupplierTransactionsIndexData(Request $request)
+  {
+    $query = SupplierTransaction::with(['supplier', 'branch', 'stock_in_request', 'stockCut'])->latest();
+    $this->applyAdminLedgerFilters($query, $request);
 
     $totalCount  = $query->count();
     $transactions = $query->paginate(15)->withQueryString();
@@ -164,6 +203,32 @@ class SupplierTransactionController extends Controller
       'pagination'  => (string) $transactions->links(),
       'total'       => $totalCount,
     ]);
+  }
+
+  public function downloadLedgerPdf(Request $request)
+  {
+    $query = SupplierTransaction::with(['supplier', 'branch', 'stock_in_request', 'stockCut'])->latest();
+    $this->applyAdminLedgerFilters($query, $request);
+
+    $transactions = $query->get();
+
+    $filters = [
+      'search'   => $request->search,
+      'branch'   => $request->filled('branch_id') ? (Branch::find($request->branch_id)?->name ?? $request->branch_id) : null,
+      'supplier' => $request->filled('supplier_id') ? (Supplier::find($request->supplier_id)?->company_name ?? $request->supplier_id) : null,
+      'type'     => $request->type,
+      'from'     => $request->from_date,
+      'to'       => $request->to_date,
+    ];
+
+    $hasFilters  = collect($filters)->filter()->isNotEmpty();
+    $filterLabel = $hasFilters ? 'Filtered Report' : 'Full Ledger Report';
+
+    $pdf = Pdf::loadView('pages.admin.supplier-transaction.pdf', compact('transactions', 'filters', 'hasFilters', 'filterLabel'))
+      ->setPaper('a4', 'landscape');
+
+    $filename = 'supplier-ledger-' . now()->format('Y-m-d-His') . '.pdf';
+    return $pdf->download($filename);
   }
 
   public function showForAdmin($id)

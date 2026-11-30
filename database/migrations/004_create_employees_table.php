@@ -20,7 +20,9 @@ return new class extends Migration
             $table->string('phone');
             $table->string('email')->unique()->nullable();
             $table->string('address');
+            $table->decimal('salary', 10, 2)->nullable();
             $table->string('photo')->nullable();
+
             // $table->foreignId('added_by')
             //     ->nullable()
             //     ->constrained('users')

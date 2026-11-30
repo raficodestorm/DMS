@@ -73,7 +73,7 @@
 
   <div class="card-header">
     <div class="request-header-box">
-      <h3 style="margin:0; color:var(--primary);"><i class="fas fa-scissors me-2"></i>Stock Cut Detail</h3>
+      <h3 style="margin:0; color:var(--primary);"><i class="fas fa-exchange me-2"></i>Stock Return Detail</h3>
       <div>
         @if($stockCut->status === 'approved')
           <span class="request-status-badge" style="background: #dcfce7; color: #15803d;">
@@ -113,7 +113,7 @@
     </div>
   </div>
 
-  <h4 style="color:var(--text-muted); border-left: 4px solid var(--primary); padding-left: 10px; margin-bottom: 12px;">Stock Cut Products</h4>
+  <h4 style="color:var(--text-muted); border-left: 4px solid var(--primary); padding-left: 10px; margin-bottom: 12px;">Stock Return Products</h4>
 
   <div class="table-wrapper">
     <table>

@@ -9,6 +9,9 @@ use App\Models\BranchCost;
 use App\Models\CompanyCost;
 use App\Models\Customer;
 use App\Models\Transaction;
+use App\Models\ProductReturn;
+use App\Models\ReturnItem;
+use App\Models\Bonus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -40,21 +43,48 @@ class DashboardController extends Controller
         ->whereYear('created_at', $currentYear)
         ->sum('net_total');
 
-      // 3. Current Month Profit (completed orders only)
-      // Count actual realized profit directly from order_items with fallback for legacy records
-      $orderItemsProfit = (float) OrderItem::join('orders', 'order_items.order_id', '=', 'orders.id')
-        ->leftJoin('products', 'order_items.product_id', '=', 'products.id')
-        ->whereIn('orders.status', $completedStatuses)
-        ->whereMonth('orders.created_at', $currentMonth)
-        ->whereYear('orders.created_at', $currentYear)
-        ->sum(DB::raw('COALESCE(NULLIF(order_items.profit, 0), (order_items.net_total - (order_items.quantity * COALESCE(products.purchase_price, 0))))'));
+      // 3. Current Month Net Comprehensive Profit
+      //    Logic mirrors ReportController "NET COMPREHENSIVE PROFIT (III - C)":
+      //    Step A: Gross Profit from order_items (all non-rejected orders)
+      $currentMonthStart = Carbon::create($currentYear, $currentMonth, 1)->startOfDay();
+      $currentMonthEnd   = Carbon::create($currentYear, $currentMonth, 1)->endOfMonth()->endOfDay();
+      $currentMonthStartStr = $currentMonthStart->toDateString();
+      $currentMonthEndStr   = $currentMonthEnd->toDateString();
 
-      $specialDiscounts = (float) Order::whereIn('status', $completedStatuses)
+      $allOrderIds = Order::where('status', '!=', 'rejected')
         ->whereMonth('created_at', $currentMonth)
         ->whereYear('created_at', $currentYear)
-        ->sum('special_discount');
+        ->pluck('id');
 
-      $data['currentMonthProfit'] = $orderItemsProfit - $specialDiscounts;
+      $itemStats = OrderItem::whereIn('order_id', $allOrderIds)
+        ->selectRaw('SUM(profit) as total_profit')
+        ->first();
+      $grossProfitBeforeRet = (float) ($itemStats->total_profit ?? 0);
+
+      //    Step B: Deduct approved return profit loss
+      $returnIds = ProductReturn::whereBetween('created_at', [$currentMonthStart, $currentMonthEnd])
+        ->where('status', 'approved')
+        ->pluck('id');
+
+      $returnItemStats  = ReturnItem::whereIn('product_return_id', $returnIds)
+        ->selectRaw('SUM(profit) as total_return_profit')
+        ->first();
+      $returnProfitLoss = (float) ($returnItemStats->total_return_profit ?? 0);
+
+      $realizedGrossProfit = max(0, $grossProfitBeforeRet - $returnProfitLoss);
+
+      //    Step C: Deduct OPEX (branch costs + company costs)
+      $totalBranchCosts  = (float) BranchCost::whereBetween('cost_date', [$currentMonthStartStr, $currentMonthEndStr])->sum('amount');
+      $totalCompanyCosts = (float) CompanyCost::whereBetween('cost_date', [$currentMonthStartStr, $currentMonthEndStr])->sum('amount');
+      $totalOpex         = $totalBranchCosts + $totalCompanyCosts;
+
+      $operatingProfit = $realizedGrossProfit - $totalOpex;
+
+      //    Step D: Add Company Bonuses (supplier incentives, cashbacks, etc.)
+      $totalBonuses = (float) Bonus::whereBetween('bonus_date', [$currentMonthStartStr, $currentMonthEndStr])->sum('amount');
+
+      //    Final: NET COMPREHENSIVE PROFIT = operatingProfit + bonuses
+      $data['currentMonthProfit'] = $operatingProfit + $totalBonuses;
 
       // 4. Current Month Cost = company_costs + all branch_costs
       $companyCost = CompanyCost::whereMonth('cost_date', $currentMonth)

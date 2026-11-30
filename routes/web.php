@@ -51,6 +51,9 @@ Route::get('/contact', function () {
     return view('contact');
 })->name('contact');
 
+// Dynamic XML Sitemap for Google & Search Engines
+Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap');
+
 // Slide campaign offer products page (public)
 Route::get('/campaign/{slide}', [\App\Http\Controllers\SlideOfferController::class, 'show'])->name('slide.offers');
 
@@ -191,3 +194,4 @@ require __DIR__ . '/sr.php';
 require __DIR__ . '/dso.php';
 require __DIR__ . '/customer.php';
 require __DIR__ . '/channels.php';
+

@@ -8,8 +8,14 @@
       <h2 class="mb-0">Supplier Ledger</h2>
       <p class="text-muted mb-0">View all branch supplier purchase, payment &amp; return transactions</p>
     </div>
-    <div style="background: rgba(49, 49, 255, 0.08); color: var(--primary); padding: 8px 16px; border-radius: 20px; font-weight: 700; font-size: 0.9rem; border: 1px solid rgba(49, 49, 255, 0.2);">
-      <i class="fas fa-file-invoice-dollar me-1"></i> Total Entries: <span id="totalTxCount">0</span>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div style="background: rgba(49, 49, 255, 0.08); color: var(--primary); padding: 8px 16px; border-radius: 20px; font-weight: 700; font-size: 0.9rem; border: 1px solid rgba(49, 49, 255, 0.2);">
+        <i class="fas fa-file-invoice-dollar me-1"></i> Total Entries: <span id="totalTxCount">0</span>
+      </div>
+      <button type="button" onclick="downloadManagerSupplierLedgerPdf()"
+        style="background: #dc2626; color: #fff; border: none; border-radius: 20px; padding: 8px 18px; font-weight: 700; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+        <i class="fas fa-file-pdf"></i> Download PDF
+      </button>
     </div>
   </div>
 
@@ -240,5 +246,23 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
+
+function downloadManagerSupplierLedgerPdf() {
+    const searchInput    = document.getElementById('searchInput');
+    const supplierFilter = document.getElementById('supplierFilter');
+    const typeFilter     = document.getElementById('typeFilter');
+    const fromDate       = document.getElementById('fromDate');
+    const toDate         = document.getElementById('toDate');
+
+    const params = new URLSearchParams();
+    if (searchInput    && searchInput.value.trim()) params.set('search',      searchInput.value.trim());
+    if (supplierFilter && supplierFilter.value)     params.set('supplier_id', supplierFilter.value);
+    if (typeFilter     && typeFilter.value)         params.set('type',        typeFilter.value);
+    if (fromDate       && fromDate.value)           params.set('from_date',   fromDate.value);
+    if (toDate         && toDate.value)             params.set('to_date',     toDate.value);
+
+    const baseUrl = "{{ route('manager.supplier-transactions.ledger.pdf') }}";
+    window.open(baseUrl + (params.toString() ? '?' + params.toString() : ''), '_blank');
+}
 </script>
 @endpush

@@ -42,11 +42,25 @@
     <div>
       <span>Status</span>
       <p>
-        @if($payment->status == 'complete')
-        <span style="color:#16a34a;">● {{ in_array($payment->type, ['buy', 'purchase']) || !in_array($payment->type, ['pay', 'return', 'opening_balance']) ? 'Delivered' : 'Completed' }}</span>
-        @else
-        <span style="color:#f59e0b;">● Pending</span>
-        @endif
+       @if($payment->status == 'delivered')
+
+    <span class="status-active-badge" style="background:#ecfdf5; color:#15803d; border:1px solid #bbf7d0;">
+   Delivered
+    </span>
+
+    @elseif($payment->status == 'complete')
+
+    <span class="status-active-badge" style="background:#ecfdf5; color:#15803d; border:1px solid #bbf7d0;">
+ Completed
+    </span>
+
+    @else
+
+    <span class="status-inactive-badge" style="background:#fffbeb; color:#d97706; border:1px solid #fde68a;">
+      Pending
+    </span>
+
+    @endif
       </p>
     </div>
 

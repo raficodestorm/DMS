@@ -13,10 +13,24 @@
   </td>
   <td><strong>{{ number_format($payment->amount, 2) }} TK</strong></td>
   <td>
-    @if($payment->status == 'complete')
-    <span class="status-active-badge" style="background:#ecfdf5; color:#15803d; border:1px solid #bbf7d0;">● {{ in_array($payment->type, ['buy', 'purchase']) || !in_array($payment->type, ['pay', 'return', 'opening_balance']) ? 'Delivered' : 'Completed' }}</span>
+    @if($payment->status == 'delivered')
+
+    <span class="status-active-badge" style="background:#ecfdf5; color:#15803d; border:1px solid #bbf7d0;">
+   Delivered
+    </span>
+
+    @elseif($payment->status == 'complete')
+
+    <span class="status-active-badge" style="background:#ecfdf5; color:#15803d; border:1px solid #bbf7d0;">
+ Completed
+    </span>
+
     @else
-    <span class="status-inactive-badge" style="background:#fffbeb; color:#d97706; border:1px solid #fde68a;">● Pending</span>
+
+    <span class="status-inactive-badge" style="background:#fffbeb; color:#d97706; border:1px solid #fde68a;">
+      Pending
+    </span>
+
     @endif
   </td>
   <td>{{ $payment->created_at->format('d M Y, h:i A') }}</td>

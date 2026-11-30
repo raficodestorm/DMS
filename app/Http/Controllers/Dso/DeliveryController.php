@@ -127,7 +127,7 @@ class DeliveryController extends Controller
 
   public function delivered(Request $request, $id)
   {
-    $order = Order::with('customer')->findOrFail($id);
+    $order = Order::with('customer')->where('status', 'complete')->findOrFail($id);
 
     $updateData = [
       'status'       => 'delivered',

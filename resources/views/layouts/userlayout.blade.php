@@ -15,24 +15,58 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>{{ config('app.name') }}</title>
-  <meta name="title" content="R Electric | Electrical Solutions">
+  <title>@yield('title', 'R Electric | Electrical Solutions & Products in Bangladesh')</title>
+  <meta name="title" content="@yield('title', 'R Electric | Electrical Solutions & Products in Bangladesh')">
   <meta name="description"
-    content="R Electric is a trusted electrical and engineering solutions company providing professional services, quality products, and reliable technical support in Bangladesh.">
+    content="@yield('meta_description', 'R Electric (Relectric) is a trusted electrical and engineering solutions company providing professional services, quality electrical products, and reliable technical support in Bangladesh.')">
   <meta name="keywords"
-    content="R Electric, Electrical Company Bangladesh, Engineering Solutions, Electrical Services, Electrical Products, Industrial Electrical Solutions, R Electric Bangladesh">
+    content="@yield('meta_keywords', 'R Electric, Relectric, R Electric Bangladesh, Electrical Company Bangladesh, Engineering Solutions, Electrical Services, Electrical Products, Industrial Electrical Solutions')">
   <meta name="author" content="R Electric">
+  <meta name="robots" content="@yield('meta_robots', 'index, follow')">
 
+  {{-- Open Graph / Facebook --}}
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://relectricbd.com/">
-  <meta property="og:title" content="R Electric | Electrical Solutions">
+  <meta property="og:url" content="{{ url()->current() }}">
+  <meta property="og:title" content="@yield('title', 'R Electric | Electrical Solutions & Products in Bangladesh')">
   <meta property="og:description"
-    content="Professional electrical solutions, engineering services, and quality products for modern businesses and industries.">
-  <meta property="og:image" content="https://relectricbd.com/image/relectric-r-logo.webp">
-
+    content="@yield('meta_description', 'Professional electrical solutions, engineering services, and quality products for modern businesses and industries.')">
+  <meta property="og:image" content="@yield('meta_image', asset('image/relectric-r-logo.webp'))">
   <meta property="og:site_name" content="R Electric">
 
-  <link rel="canonical" href="https://relectricbd.com/">
+  {{-- Twitter --}}
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="@yield('title', 'R Electric | Electrical Solutions & Products in Bangladesh')">
+  <meta name="twitter:description"
+    content="@yield('meta_description', 'R Electric (Relectric) — trusted electrical & engineering solutions in Bangladesh.')">
+  <meta name="twitter:image" content="@yield('meta_image', asset('image/relectric-r-logo.webp'))">
+
+  <link rel="canonical" href="{{ url()->current() }}">
+
+  {{-- Structured Data (JSON-LD) for Google Brand & Search Recognition --}}
+  @php
+    $orgSchema = [
+      '@context' => 'https://schema.org',
+      '@type' => 'Organization',
+      'name' => 'R Electric',
+      'alternateName' => ['Relectric', 'R Electric BD', 'R Electric Bangladesh'],
+      'url' => url('/'),
+      'logo' => asset('image/relectric-r-logo.webp'),
+    ];
+    $websiteSchema = [
+      '@context' => 'https://schema.org',
+      '@type' => 'WebSite',
+      'name' => 'R Electric',
+      'alternateName' => 'Relectric',
+      'url' => url('/'),
+      'potentialAction' => [
+        '@type' => 'SearchAction',
+        'target' => url('/shop') . '?search={search_term_string}',
+        'query-input' => 'required name=search_term_string',
+      ],
+    ];
+  @endphp
+  <script type="application/ld+json">{!! json_encode($orgSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+  <script type="application/ld+json">{!! json_encode($websiteSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
 
   <link rel="icon" type="image/png" sizes="50x45" href="{{ asset('image/relectric-r-logo.webp') }}">
 

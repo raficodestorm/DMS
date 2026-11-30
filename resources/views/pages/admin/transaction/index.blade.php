@@ -8,8 +8,14 @@
       <h2 class="mb-0">Customer Ledger</h2>
       <p class="text-muted mb-0">View all purchase, payment and return records</p>
     </div>
-    <div style="background: rgba(49, 49, 255, 0.08); color: var(--primary); padding: 8px 16px; border-radius: 20px; font-weight: 700; font-size: 0.9rem; border: 1px solid rgba(49, 49, 255, 0.2);">
-      <i class="fas fa-receipt me-1"></i> Total Transactions: <span id="totalTransactionCount">0</span>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div style="background: rgba(49, 49, 255, 0.08); color: var(--primary); padding: 8px 16px; border-radius: 20px; font-weight: 700; font-size: 0.9rem; border: 1px solid rgba(49, 49, 255, 0.2);">
+        <i class="fas fa-receipt me-1"></i> Total Transactions: <span id="totalTransactionCount">0</span>
+      </div>
+      <button type="button" onclick="downloadLedgerPdf()"
+        style="background: #dc2626; color: #fff; border: none; border-radius: 20px; padding: 8px 18px; font-weight: 700; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+        <i class="fas fa-file-pdf"></i> Download PDF
+      </button>
     </div>
   </div>
 
@@ -58,6 +64,7 @@
           <option value="">-- All Statuses --</option>
           <option value="complete" {{ request('status') == 'complete' ? 'selected' : '' }}>Completed</option>
           <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
+          <option value="delivered" {{ request('status') == 'delivered' ? 'selected' : '' }}>Delivered</option>
         </select>
       </div>
 
@@ -254,5 +261,25 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
+
+function downloadLedgerPdf() {
+    const searchInput   = document.getElementById('searchInput');
+    const branchFilter  = document.getElementById('branchFilter');
+    const typeFilter    = document.getElementById('typeFilter');
+    const statusFilter  = document.getElementById('statusFilter');
+    const fromDate      = document.getElementById('fromDate');
+    const toDate        = document.getElementById('toDate');
+
+    const params = new URLSearchParams();
+    if (searchInput  && searchInput.value.trim())  params.set('search',    searchInput.value.trim());
+    if (branchFilter && branchFilter.value)         params.set('branch_id', branchFilter.value);
+    if (typeFilter   && typeFilter.value)           params.set('type',      typeFilter.value);
+    if (statusFilter && statusFilter.value)         params.set('status',    statusFilter.value);
+    if (fromDate     && fromDate.value)             params.set('from_date', fromDate.value);
+    if (toDate       && toDate.value)               params.set('to_date',   toDate.value);
+
+    const baseUrl = "{{ route('admin.payments.ledger.pdf') }}";
+    window.open(baseUrl + (params.toString() ? '?' + params.toString() : ''), '_blank');
+}
 </script>
 @endpush

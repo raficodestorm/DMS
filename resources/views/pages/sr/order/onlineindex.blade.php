@@ -593,6 +593,7 @@
     const [payCls, payLabel]   = payBadge(o.payment_status);
 
     const isDelivered = (o.status === 'delivered' || o.is_delivered);
+    const canDeliver  = (o.status === 'complete');
     const isRetailOrGuest = (o.is_retail_or_guest === true || o.customer_id === null || !o.customer_id || o.customer_group === 'retail');
 
     return `
@@ -713,9 +714,13 @@
             <button class="oi-action-btn btn-delivered-done" disabled style="width:100%;">
               <i class="fas fa-check-circle"></i> Delivered
             </button>
-          ` : `
+          ` : canDeliver ? `
             <button class="oi-action-btn btn-deliver" style="width:100%;" onclick="confirmDelivery('${esc(o.id)}', '${esc(o.delivered_url)}', ${isRetailOrGuest}, '${esc(o.net_total)}', '${esc(o.order_id)}', this)">
               <i class="fas fa-truck-ramp-box"></i> Confirm Deliver
+            </button>
+          ` : `
+            <button class="oi-action-btn btn-view" disabled style="width:100%; cursor:default;">
+              <i class="fas fa-clock"></i> ${esc(o.status === 'delivered' ? 'Delivered' : 'Not Ready')}
             </button>
           `}
         </div>

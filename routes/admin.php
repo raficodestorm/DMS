@@ -188,6 +188,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin,editor']
     // ==========================================
     Route::middleware('editor.permission:' . Permissions::CUSTOMER_LEDGER)->group(function () {
         Route::get('/payments', [PaymentController::class, 'indexForAdmin'])->name('payments.index');
+        Route::get('/payments/ledger/pdf', [PaymentController::class, 'downloadLedgerPdf'])->name('payments.ledger.pdf');
         Route::get('/payments/index/data', [PaymentController::class, 'fetchPaymentsIndexData'])->name('payments.index.data');
         Route::post('/payments/{payment}/approve', [PaymentController::class, 'approve'])->name('payments.approve');
         Route::delete('/payments/{payment}', [PaymentController::class, 'destroy'])->name('payments.destroy');
@@ -240,6 +241,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin,editor']
     // ==========================================
     Route::middleware('editor.permission:' . Permissions::SUPPLIER_LEDGER)->group(function () {
         Route::get('/supplier-transactions', [SupplierTransactionController::class, 'indexForAdmin'])->name('supplier-transactions.index');
+        Route::get('/supplier-transactions/ledger/pdf', [SupplierTransactionController::class, 'downloadLedgerPdf'])->name('supplier-transactions.ledger.pdf');
         Route::get('/supplier-transactions/create', [SupplierTransactionController::class, 'createForAdmin'])->name('supplier-transactions.create');
         Route::post('/supplier-transactions', [SupplierTransactionController::class, 'storeForAdmin'])->name('supplier-transactions.store');
         Route::get('/supplier-transactions/data', [SupplierTransactionController::class, 'fetchSupplierTransactionsIndexData'])->name('supplier-transactions.index.data');
@@ -289,6 +291,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin,editor']
     // ==========================================
     Route::middleware('editor.permission:' . Permissions::BRANCHES)->group(function () {
         Route::resource('branches', BranchController::class);
+    });
+
+    // ==========================================
+    // Database Cleanup (admin only)
+    // ==========================================
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/database-cleanup', [\App\Http\Controllers\Admin\DatabaseCleanupController::class, 'index'])->name('database-cleanup.index');
+        Route::post('/database-cleanup/preview', [\App\Http\Controllers\Admin\DatabaseCleanupController::class, 'preview'])->name('database-cleanup.preview');
+        Route::post('/database-cleanup/cleanup', [\App\Http\Controllers\Admin\DatabaseCleanupController::class, 'cleanup'])->name('database-cleanup.cleanup');
     });
 
 });

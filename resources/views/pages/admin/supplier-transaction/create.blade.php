@@ -343,7 +343,7 @@
         return [
             'id' => $s->id,
             'company_name' => $s->company_name ?? $s->name ?? 'N/A',
-            'contact_person' => $s->contact_person ?? $s->name ?? '',
+            'contact_person' => $s->name ?? '',
             'due' => (float) ($s->due ?? 0),
         ];
     })->values();

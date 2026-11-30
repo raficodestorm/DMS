@@ -1,2 +1,18 @@
 User-agent: *
-Disallow:
+Allow: /
+
+Disallow: /admin/
+Disallow: /manager/
+Disallow: /sr/
+Disallow: /customer/
+Disallow: /checkout
+Disallow: /order-success/
+Disallow: /login
+Disallow: /register
+Disallow: /password/
+Disallow: /profile
+Disallow: /wishlist/
+Disallow: /cart/
+
+# Note: After going live, replace with your live domain if needed, e.g. https://yourdomain.com/sitemap.xml
+Sitemap: /sitemap.xml

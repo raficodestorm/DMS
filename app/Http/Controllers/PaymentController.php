@@ -11,6 +11,7 @@ use App\Notifications\SystemNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class PaymentController extends Controller
 {
@@ -77,33 +78,37 @@ class PaymentController extends Controller
     return view('pages.manager.payment.index');
   }
 
-  /**
-   * Fetch manager payments data via AJAX with filters.
-   */
-  public function fetchManagerPaymentsData(Request $request)
+  private function applyManagerLedgerFilters($query, Request $request): void
   {
-    $manager = auth()->user();
-
-    $query = Transaction::with(['customer', 'sr'])
-      ->whereHas('customer', function ($q) use ($manager) {
-        $q->where('branch_id', $manager->branch_id);
-      })
-      ->latest();
-
     if ($request->filled('search')) {
       $search = trim($request->search);
       $query->where(function ($q) use ($search) {
-        if (str_starts_with('BRT00', strtoupper($search))) {
-          return;
-        }
+        // BRT00123 → Transaction ID
         if (preg_match('/^BRT00(\d+)$/i', $search, $match)) {
           $q->where('id', $match[1]);
           return;
         }
-        $q->where('id', $search)
-          ->orWhereHas('customer', function ($customer) use ($search) {
+        // BRC2001 → Customer ID (BRC200 + customers.id)
+        if (preg_match('/^BRC200(\d+)$/i', $search, $match)) {
+          $q->where('customer_id', $match[1]);
+          return;
+        }
+        if (is_numeric($search)) {
+          $q->where('id', $search)
+            ->orWhereHas('customer', function ($customer) use ($search) {
+              $customer->where('shop_name', 'like', "%{$search}%");
+            })
+            ->orWhereHas('sr', function ($sr) use ($search) {
+              $sr->where('fullname', 'like', "%{$search}%");
+            });
+        } else {
+          $q->whereHas('customer', function ($customer) use ($search) {
             $customer->where('shop_name', 'like', "%{$search}%");
+          })
+          ->orWhereHas('sr', function ($sr) use ($search) {
+            $sr->where('fullname', 'like', "%{$search}%");
           });
+        }
       });
     }
 
@@ -118,6 +123,22 @@ class PaymentController extends Controller
     if ($request->filled('to_date')) {
       $query->whereDate('created_at', '<=', $request->to_date);
     }
+  }
+
+  /**
+   * Fetch manager payments data via AJAX with filters.
+   */
+  public function fetchManagerPaymentsData(Request $request)
+  {
+    $manager = auth()->user();
+
+    $query = Transaction::with(['customer', 'sr'])
+      ->whereHas('customer', function ($q) use ($manager) {
+        $q->where('branch_id', $manager->branch_id);
+      })
+      ->latest();
+
+    $this->applyManagerLedgerFilters($query, $request);
 
     $payments = $query->paginate(15)->withQueryString();
 
@@ -127,6 +148,39 @@ class PaymentController extends Controller
       'total'      => $payments->total(),
       'pagination' => (string) $payments->links(),
     ]);
+  }
+
+  public function downloadManagerLedgerPdf(Request $request)
+  {
+    $manager = auth()->user();
+
+    $query = Transaction::with(['customer', 'sr', 'branch'])
+      ->whereHas('customer', function ($q) use ($manager) {
+        $q->where('branch_id', $manager->branch_id);
+      })
+      ->latest();
+
+    $this->applyManagerLedgerFilters($query, $request);
+
+    $payments = $query->get();
+
+    $filters = [
+      'search' => $request->search,
+      'branch' => $manager->branch?->name,
+      'type'   => $request->type,
+      'status' => null,
+      'from'   => $request->from_date,
+      'to'     => $request->to_date,
+    ];
+
+    $hasFilters  = collect($filters)->except(['branch'])->filter()->isNotEmpty();
+    $filterLabel = $hasFilters ? 'Filtered Report' : 'Full Ledger Report';
+
+    $pdf = Pdf::loadView('pages.admin.transaction.pdf', compact('payments', 'filters', 'hasFilters', 'filterLabel'))
+      ->setPaper('a4', 'landscape');
+
+    $filename = 'customer-ledger-' . now()->format('Y-m-d-His') . '.pdf';
+    return $pdf->download($filename);
   }
 
 
@@ -143,27 +197,40 @@ class PaymentController extends Controller
     return view('pages.admin.transaction.index', compact('branches'));
   }
 
-  public function fetchPaymentsIndexData(Request $request)
+  private function applyLedgerFilters($query, Request $request): void
   {
-    $query = Transaction::with(['customer', 'sr', 'branch'])->latest();
-
     if ($request->filled('search')) {
       $search = trim($request->search);
 
       $query->where(function ($q) use ($search) {
+        // BRT00123 → Transaction ID
         if (preg_match('/^BRT00(\d+)$/i', $search, $match)) {
           $q->where('id', $match[1]);
           return;
         }
 
-        $q->where('id', $search)
-          ->orWhereHas('customer', function ($customer) use ($search) {
-            $customer->where('shop_name', 'like', "%{$search}%")
-                     ->orWhere('name', 'like', "%{$search}%");
+        // BRC2001 → Customer ID (BRC200 + customers.id)
+        if (preg_match('/^BRC200(\d+)$/i', $search, $match)) {
+          $q->where('customer_id', $match[1]);
+          return;
+        }
+
+        if (is_numeric($search)) {
+          $q->where('id', $search)
+            ->orWhereHas('customer', function ($customer) use ($search) {
+              $customer->where('shop_name', 'like', "%{$search}%");
+            })
+            ->orWhereHas('sr', function ($sr) use ($search) {
+              $sr->where('fullname', 'like', "%{$search}%");
+            });
+        } else {
+          $q->whereHas('customer', function ($customer) use ($search) {
+            $customer->where('shop_name', 'like', "%{$search}%");
           })
           ->orWhereHas('sr', function ($sr) use ($search) {
-            $sr->where('name', 'like', "%{$search}%");
+            $sr->where('fullname', 'like', "%{$search}%");
           });
+        }
       });
     }
 
@@ -186,6 +253,12 @@ class PaymentController extends Controller
     if ($request->filled('to_date')) {
       $query->whereDate('created_at', '<=', $request->to_date);
     }
+  }
+
+  public function fetchPaymentsIndexData(Request $request)
+  {
+    $query = Transaction::with(['customer', 'sr', 'branch'])->latest();
+    $this->applyLedgerFilters($query, $request);
 
     $payments = $query->paginate(15)->withQueryString();
 
@@ -197,6 +270,32 @@ class PaymentController extends Controller
     ]);
   }
 
+
+  public function downloadLedgerPdf(Request $request)
+  {
+    $query = Transaction::with(['customer', 'sr', 'branch'])->latest();
+    $this->applyLedgerFilters($query, $request);
+
+    $payments = $query->get();
+
+    $filters = [
+      'search' => $request->search,
+      'branch' => $request->filled('branch_id') ? (Branch::find($request->branch_id)?->name ?? $request->branch_id) : null,
+      'type'   => $request->type,
+      'status' => $request->status,
+      'from'   => $request->from_date,
+      'to'     => $request->to_date,
+    ];
+
+    $hasFilters   = collect($filters)->filter()->isNotEmpty();
+    $filterLabel  = $hasFilters ? 'Filtered Report' : 'Full Ledger Report';
+
+    $pdf = Pdf::loadView('pages.admin.transaction.pdf', compact('payments', 'filters', 'hasFilters', 'filterLabel'))
+      ->setPaper('a4', 'landscape');
+
+    $filename = 'customer-ledger-' . now()->format('Y-m-d-His') . '.pdf';
+    return $pdf->download($filename);
+  }
 
   public function indexForCustomer()
   {
