@@ -384,27 +384,6 @@
         </div>
       </div>
 
-      <div class="deduction-control-card p-3 mb-4 border rounded shadow-sm">
-        <div class="row align-items-center">
-          <div class="col-md-6 mb-2 mb-md-0">
-            <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" name="apply_global" id="applyGlobalDeduction"
-                data-percentage="{{ $deductionSettings->customer_deduction ?? 0 }}" checked>
-              <label class="form-check-label fw-bold" for="applyGlobalDeduction" id="globalDeductionLabel">
-                Apply Standard Deduction ({{ $deductionSettings->customer_deduction ?? 0 }}%)
-              </label>
-            </div>
-          </div>
-          <div class="col-md-6">
-            <div class="input-group">
-              <span class="input-group-text bg-white">Custom Deduction %</span>
-              <input type="number" name="applied_custom_deduction" id="customDeductionRate" class="form-control"
-                placeholder="0.00" step="0.01" min="0" onkeyup="refreshAllCards()">
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div id="product-wrapper" class="row">
       </div>
 
@@ -509,13 +488,6 @@
 
 
 function handleSupplierChange(selectEl) {
-    let selectedOption = $(selectEl).find('option:selected');
-    let deductionPct = parseFloat(selectedOption.data('deduction')) || 0;
-    
-    // Update Standard Deduction Rate & Label
-    $('#applyGlobalDeduction').data('percentage', deductionPct);
-    $('#globalDeductionLabel').text(`Apply Standard Deduction (${deductionPct}%)`);
-    
     // If cards already added, prompt or refresh
     if ($('.product-card').length > 0) {
         if (confirm('সাপ্লায়ার পরিবর্তন করলে বর্তমান প্রোডাক্ট লিস্ট ক্লিয়ার হবে। আপনি কি নিশ্চিত?')) {
@@ -553,19 +525,23 @@ function addProductCard(productId, name, stock, imageName) {
 
     $.get(`/sr/get-product-data/${productId}`, function(data) {
 
-        let basePrice = parseFloat(data.price);
-        let globalRate = $('#applyGlobalDeduction').is(':checked') ? parseFloat($('#applyGlobalDeduction').data('percentage')) : 0;
-        let customRate = parseFloat($('#customDeductionRate').val()) || 0;
-        let totalDeductionPercent = Math.min(globalRate + customRate, 100);
+        let basePrice = parseFloat(data.price) || 0;
+        let defaultDeduction = parseFloat(data.customer_deduction);
+        if (isNaN(defaultDeduction)) {
+            defaultDeduction = parseFloat($('#supplierSelect option:selected').data('deduction')) || 0;
+        }
+        defaultDeduction = Math.max(0, Math.min(100, defaultDeduction));
 
-        let deductionAmountPerUnit = (basePrice * totalDeductionPercent / 100);
-        let sellingPricePerUnit = basePrice - deductionAmountPerUnit;
-        let disc = data.discount_type === 'percentage' ? (sellingPricePerUnit * data.discount / 100) : data.discount;
-        let showDisc = data.discount_type === 'percentage' ? data.discount + '%' : data.discount + 'TK';
+        let deductionAmountPerUnit = (basePrice * defaultDeduction / 100);
+        let sellingPricePerUnit = Math.round(basePrice - deductionAmountPerUnit);
+        let offerRaw = parseFloat(data.discount) || 0;
+        let offerType = data.discount_type || 'fixed';
+        let disc = offerType === 'percentage' ? +(sellingPricePerUnit * offerRaw / 100).toFixed(2) : offerRaw;
+        let showDisc = offerType === 'percentage' ? offerRaw + '%' : offerRaw + 'TK';
 
         let cardHtml = `
         <div class="col-12 col-md-6 col-lg-4 mb-3 product-card-container">
-            <div class="product-card h-100" data-id="${productId}">
+            <div class="product-card h-100" data-id="${productId}" data-offer-raw="${offerRaw}" data-offer-type="${offerType}">
                 <div class="remove-card-btn" onclick="removeCard(this)"><i class="fas fa-times"></i></div>
 
                 <div class="row g-2 align-items-center">
@@ -585,8 +561,18 @@ function addProductCard(productId, name, stock, imageName) {
                         <div class="ps-2">
                             <h6 class="product-name mb-1 fw-bold text-dark text-wrap">${name}</h6>
                             <div class="price-info small text-muted">Base Rate: <del class="base-price-display">${basePrice.toFixed(2)}</del> ৳</div>
-                            <div class="price-info small">Selling Rate: <b class="text-success selling-price-display">${Math.round(sellingPricePerUnit)} ৳</b></div>
-                            <div class="price-info small text-muted">Offer Disc: ${disc.toFixed(2)} ৳  <small style="color:red;">(${showDisc})</small></div>
+                            <div class="price-info small">Selling Rate: <b class="text-success selling-price-display">${sellingPricePerUnit} ৳</b></div>
+                            <div class="d-flex align-items-center gap-1 my-1">
+                                <span class="small text-muted">Deduction:</span>
+                                <div class="input-group input-group-sm" style="width: 96px;">
+                                    <input type="number" name="products[${index}][deduction_percent]"
+                                           class="form-control form-control-sm card-deduction-pct text-center px-1"
+                                           value="${defaultDeduction}" min="0" max="100" step="0.01"
+                                           oninput="calculateCard(this)">
+                                    <span class="input-group-text px-1 small">%</span>
+                                </div>
+                            </div>
+                            <div class="price-info small text-muted">Offer Disc: <span class="offer-disc-display">${disc.toFixed(2)}</span> ৳  <small style="color:red;">(${showDisc})</small></div>
                         </div>
 
                         <div class="mt-2 ps-2">
@@ -625,26 +611,35 @@ function calculateCard(el) {
     let card = $(el).closest('.product-card');
     let basePrice = parseFloat(card.find('.card-price').val()) || 0;
     let qty = parseFloat(card.find('.qty-input').val()) || 0;
+
+    // Per-card Deduction Logic
+    let cardDeductionPercent = parseFloat(card.find('.card-deduction-pct').val());
+    if (isNaN(cardDeductionPercent) || cardDeductionPercent < 0) cardDeductionPercent = 0;
+    if (cardDeductionPercent > 100) cardDeductionPercent = 100;
+
+    let deductionAmountPerUnit = (basePrice * cardDeductionPercent / 100);
+    let sellingPricePerUnit = Math.round(basePrice - deductionAmountPerUnit);
+
+    // Recalculate percentage offer if applicable
+    let offerType = card.data('offer-type') || 'fixed';
+    let offerRaw = parseFloat(card.data('offer-raw'));
     let offerDisc = parseFloat(card.find('.card-discount').val()) || 0;
-
-    // Deduction Logic
-    let globalRate = $('#applyGlobalDeduction').is(':checked') ? parseFloat($('#applyGlobalDeduction').data('percentage')) : 0;
-    let customRate = parseFloat($('#customDeductionRate').val()) || 0;
-    let totalDeductionPercent = Math.min(globalRate + customRate, 100);
-
-    let deductionAmountPerUnit = (basePrice * totalDeductionPercent / 100);
-    let sellingPricePerUnit = basePrice - deductionAmountPerUnit;
+    if (offerType === 'percentage' && !isNaN(offerRaw)) {
+        offerDisc = +(sellingPricePerUnit * offerRaw / 100).toFixed(2);
+        card.find('.card-discount').val(offerDisc);
+        card.find('.offer-disc-display').text(offerDisc.toFixed(2));
+    }
 
     // Final subtotal for this card
-    let subtotal = (sellingPricePerUnit - offerDisc) * qty;
+    let subtotal = Math.max(0, (sellingPricePerUnit - offerDisc) * qty);
 
     // UI Updates
-    card.find('.selling-price-display').text(Math.round(sellingPricePerUnit) + ' ৳');
+    card.find('.selling-price-display').text(sellingPricePerUnit + ' ৳');
     card.find('.card-subtotal').text(subtotal.toFixed(2));
     card.find('.card-subtotal-val').val(subtotal.toFixed(2));
     
     // Toggle strike-through
-    if (totalDeductionPercent > 0) {
+    if (cardDeductionPercent > 0) {
         card.find('.base-price-display').parent().show();
     } else {
         card.find('.base-price-display').parent().hide();
@@ -665,23 +660,22 @@ function calculateTotal() {
     let totalSubtotalFromCards = 0;
     let totalOfferDiscount = 0; // Fixed discounts per item
 
-    // 1. Fetch Deduction Rates (Percentage Cuts)
-    let globalRate = $('#applyGlobalDeduction').is(':checked') ? parseFloat($('#applyGlobalDeduction').data('percentage')) : 0;
-    let customRate = parseFloat($('#customDeductionRate').val()) || 0;
-    let totalDeductionPercent = Math.min(globalRate + customRate, 100);
-    // 2. Loop through each product card
+    // Loop through each product card using its own deduction %
     $('.product-card').each(function() {
         let card = $(this);
         let basePrice = parseFloat(card.find('.card-price').val()) || 0;
         let qty = parseFloat(card.find('.qty-input').val()) || 0;
         let offerDiscPerUnit = parseFloat(card.find('.card-discount').val()) || 0;
 
-        // Calculate the adjusted Unit Selling Price (after percentage cut)
-        let deductionPerUnit = (basePrice * totalDeductionPercent / 100);
-        let adjustedSellingRate = basePrice - deductionPerUnit;
+        let cardDeductionPercent = parseFloat(card.find('.card-deduction-pct').val());
+        if (isNaN(cardDeductionPercent) || cardDeductionPercent < 0) cardDeductionPercent = 0;
+        if (cardDeductionPercent > 100) cardDeductionPercent = 100;
+
+        let deductionPerUnit = (basePrice * cardDeductionPercent / 100);
+        let adjustedSellingRate = Math.round(basePrice - deductionPerUnit);
 
         // Subtotal for this card = (Adjusted Rate - Offer) * Qty
-        let cardSubtotal = (adjustedSellingRate - offerDiscPerUnit) * qty;
+        let cardSubtotal = Math.max(0, (adjustedSellingRate - offerDiscPerUnit) * qty);
         
         // Aggregate only Offer Discounts for the "Discount" label
         totalOfferDiscount += (offerDiscPerUnit * qty);
@@ -689,37 +683,28 @@ function calculateTotal() {
         totalItemCount++;
     });
 
-    // 3. Get Special Discount (The final flat amount)
+    // Get Special Discount (The final flat amount)
     let specialDisc = parseFloat($('#specialDiscountInput').val()) || 0;
 
-    // 4. Calculate Final Totals
+    // Calculate Final Totals
     let finalNetTotal = totalSubtotalFromCards - specialDisc;
     if (finalNetTotal < 0) finalNetTotal = 0;
 
     // ONLY Offer Discounts + Special Discount
     let totalPromotionalDiscount = totalOfferDiscount + specialDisc;
 
-    // 5. Update UI Displays
+    // Update UI Displays
     $('#itemCount').text(totalItemCount);
     $('#totalDiscount').text(totalPromotionalDiscount.toFixed(2)); // Show only Offers + Special
     $('#netTotalDisplay').text(Math.round(finalNetTotal).toLocaleString('en-US'));
 
-    // 6. Update Hidden Inputs for Form Submission
+    // Update Hidden Inputs for Form Submission
     $('#netTotalInput').val(Math.round(finalNetTotal));
     $('#totalDiscountInput').val(totalPromotionalDiscount.toFixed(2));
 }
 
 // Wait for DOM & deferred scripts (Vite modules, jQuery) to load
 document.addEventListener('DOMContentLoaded', function () {
-  // Bind jQuery listeners
-  $('#applyGlobalDeduction').on('change', function() {
-      refreshAllCards();
-  });
-
-  $('#customDeductionRate').on('input', function() {
-      $('#hiddenCustomDeduction').val($(this).val());
-      refreshAllCards();
-  });
 
   // Initialize Live Product Search
   var timer;

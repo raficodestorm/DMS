@@ -11,6 +11,7 @@ class OrderItem extends Model
         'product_id',
         'quantity',
         'price',
+        'deduction_percent',
         'unit_deduction_amount',
         'selling_rate',
         'discount_amount',

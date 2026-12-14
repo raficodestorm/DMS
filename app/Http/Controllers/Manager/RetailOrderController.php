@@ -253,7 +253,19 @@ class RetailOrderController extends Controller
         $totalNetTotal = 0;
         $totalOfferDiscount = 0;
 
+        $specialDiscount = (float) ($request->special_discount ?? 0);
+        $totalQty = collect($request->products)->sum(function ($item) {
+            return max(0, (int) ($item['qty'] ?? 0));
+        });
+        $unitSpecialDiscount = ($specialDiscount > 0 && $totalQty > 0)
+            ? round($specialDiscount / $totalQty, 2)
+            : 0.0;
+        $remainingSpecialDiscount = $specialDiscount;
+        $itemCount = count($request->products);
+        $loopIndex = 0;
+
         foreach ($request->products as $item) {
+          $loopIndex++;
           $product = $products->get($item['product_id']);
           if (!$product) {
               throw new \Exception("Product ID {$item['product_id']} not found.");
@@ -284,10 +296,21 @@ class RetailOrderController extends Controller
           $offerDiscount    = (float) ($item['discount'] ?? 0);
           $itemNetTotal     = round(max(0, ($sellingRate - $offerDiscount) * $qty), 2);
 
-          // Profit = Revenue - Cost
+          if ($specialDiscount > 0 && $totalQty > 0) {
+              if ($loopIndex === $itemCount) {
+                  $itemSpecialDiscount = round($remainingSpecialDiscount, 2);
+              } else {
+                  $itemSpecialDiscount = round($unitSpecialDiscount * $qty, 2);
+                  $remainingSpecialDiscount = round($remainingSpecialDiscount - $itemSpecialDiscount, 2);
+              }
+          } else {
+              $itemSpecialDiscount = 0.0;
+          }
+
+          // Net Profit = Revenue - Cost - Proportional Special Discount
           $purchasePrice     = (float) ($product->purchase_price ?? 0);
           $totalPurchaseCost = round($purchasePrice * $qty, 2);
-          $profit            = round($itemNetTotal - $totalPurchaseCost, 2);
+          $profit            = round($itemNetTotal - $totalPurchaseCost - $itemSpecialDiscount, 2);
 
           OrderItem::create([
             'order_id'              => $order->id,
@@ -305,7 +328,6 @@ class RetailOrderController extends Controller
           $totalOfferDiscount += ($offerDiscount * $qty);
         }
 
-        $specialDiscount = (float) ($request->special_discount ?? 0);
         $finalNetTotal   = (int) round(max(0, $totalNetTotal - $specialDiscount));
         $totalDiscount   = (int) round($totalOfferDiscount + $specialDiscount);
 
@@ -433,7 +455,19 @@ class RetailOrderController extends Controller
 
             $order->items()->delete();
 
+            $specialDiscount = (float) ($request->special_discount ?? 0);
+            $totalQty = collect($request->products)->sum(function ($item) {
+                return max(0, (int) ($item['qty'] ?? 0));
+            });
+            $unitSpecialDiscount = ($specialDiscount > 0 && $totalQty > 0)
+                ? round($specialDiscount / $totalQty, 2)
+                : 0.0;
+            $remainingSpecialDiscount = $specialDiscount;
+            $itemCount = count($request->products);
+            $loopIndex = 0;
+
             foreach ($request->products as $item) {
+                $loopIndex++;
 
                 // Stock Check
                 $stock = Stock::where([
@@ -459,9 +493,20 @@ class RetailOrderController extends Controller
                 $qty             = (int) $item['qty'];
                 $itemNetTotal    = round(max(0, ($sellingRate - $offerDiscount) * $qty), 2);
 
+                if ($specialDiscount > 0 && $totalQty > 0) {
+                    if ($loopIndex === $itemCount) {
+                        $itemSpecialDiscount = round($remainingSpecialDiscount, 2);
+                    } else {
+                        $itemSpecialDiscount = round($unitSpecialDiscount * $qty, 2);
+                        $remainingSpecialDiscount = round($remainingSpecialDiscount - $itemSpecialDiscount, 2);
+                    }
+                } else {
+                    $itemSpecialDiscount = 0.0;
+                }
+
                 $purchasePrice     = (float) ($product->purchase_price ?? 0);
                 $totalPurchaseCost = round($purchasePrice * $qty, 2);
-                $profit            = round($itemNetTotal - $totalPurchaseCost, 2);
+                $profit            = round($itemNetTotal - $totalPurchaseCost - $itemSpecialDiscount, 2);
 
                 OrderItem::create([
                     'order_id'              => $order->id,

@@ -235,15 +235,7 @@
       </div>
     </div>
 
-    <div class="info-card">
-      <div class="info-icon-box">
-        <i class="fas fa-percentage"></i>
-      </div>
-      <div class="info-details">
-        <label>Deduction</label>
-        <p>{{ number_format($order->applied_deduction_percent, 2) }} %</p>
-      </div>
-    </div>
+  
 
     <div class="info-card">
       <div class="info-icon-box">
@@ -290,6 +282,7 @@
           <th>S.No</th>
           <th>Product Name</th>
           <th>Base price</th>
+          <th>Deduction</th>     
           <th>Final price</th>
           <th>Quantity</th>
           <th>Discount</th>
@@ -302,6 +295,7 @@
           <td>{{ $loop->iteration }}</td>
           <td class="fw-bold">{{ $item->product->name }}</td>
           <td>{{ number_format($item->price, 2) }} ৳</td>
+          <td>{{ number_format($item->deduction_percent, 2) }} %</td>     
           <td>{{ number_format($item->selling_rate, 2) }} ৳</td>
           <td>{{ $item->quantity }}</td>
           <td class="text-danger">@if(!empty($item->offer))

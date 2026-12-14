@@ -159,27 +159,7 @@
           @error('customer_id') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
         </div>
 
-        {{-- 2. Deduction Controls --}}
-        <div class="p-3 mb-3 border rounded bg-light">
-          <div class="row align-items-center g-2">
-            <div class="col-sm-6 mb-3">
-              <div class="form-check form-switch m-0">
-                <input class="form-check-input" type="checkbox" name="apply_global" id="srApplyGlobalDeduction" value="1" checked onchange="recalcCartTotals()">
-                <label class="form-check-label fw-bold small" for="srApplyGlobalDeduction">
-                  Apply Standard Deduction
-                </label>
-              </div>
-            </div>
-            <div class="col-sm-6">
-              <div class="input-group input-group-sm">
-                <span class="input-group-text bg-white">Custom %</span>
-                <input type="number" name="applied_custom_deduction" id="srCustomDeductionInput" class="form-control" placeholder="0.00" step="0.01" min="0" value="0" oninput="recalcCartTotals()">
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {{-- 3. Cart Items --}}
+        {{-- 2. Cart Items --}}
         <div class="mb-3">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <span class="fw-bold small text-muted text-uppercase">Cart Items</span>
@@ -331,6 +311,19 @@
     }
   }
 
+  function setItemDeduction(id, val) {
+    let pct = parseFloat(val);
+    if (isNaN(pct) || pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    if (srCart[id]) {
+      srCart[id].deduction_percent = pct;
+      const hiddenEl = document.getElementById('itemFormDeduction_' + id);
+      if (hiddenEl) hiddenEl.value = pct;
+      saveCart();
+      recalcCartTotals();
+    }
+  }
+
   function removeItem(id) {
     if (srCart[id]) {
       delete srCart[id];
@@ -380,6 +373,10 @@
         ? (item.image.startsWith('/') ? item.image : '/' + item.image) 
         : `https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=3131ff&color=fff`;
 
+      const initialDeduction = (item.deduction_percent !== undefined && item.deduction_percent !== null)
+        ? parseFloat(item.deduction_percent)
+        : (parseFloat(item.customer_deduction) || 0);
+
       html += `
         <div class="cart-item-row" id="cartItemRow_${item.id}">
           <div class="d-flex align-items-center gap-2">
@@ -390,6 +387,15 @@
                 Rate: <span class="text-success fw-bold" id="itemSellingRateDisplay_${item.id}">৳ 0</span>
                 <del class="ms-1" id="itemBaseRateDisplay_${item.id}">৳ ${Math.round(item.price)}</del>
                 ${item.offer_text ? `<span class="badge bg-danger-subtle text-danger ms-1">${item.offer_text}</span>` : ''}
+              </div>
+              <div class="d-flex align-items-center gap-1 mt-1">
+                <span class="small text-muted" style="font-size:11px;">Deduction:</span>
+                <div class="input-group input-group-sm" style="width: 88px;">
+                  <input type="number" class="form-control form-control-sm text-center px-1" style="height:24px;font-size:12px;"
+                         value="${initialDeduction}" min="0" max="100" step="0.01"
+                         oninput="setItemDeduction(${item.id}, this.value)">
+                  <span class="input-group-text px-1" style="height:24px;font-size:11px;">%</span>
+                </div>
               </div>
             </div>
           </div>
@@ -412,6 +418,7 @@
           <input type="hidden" name="products[${index}][price]" value="${item.price}">
           <input type="hidden" name="products[${index}][discount]" value="${item.discount || 0}">
           <input type="hidden" name="products[${index}][qty]" id="itemFormQty_${item.id}" value="${item.qty}">
+          <input type="hidden" name="products[${index}][deduction_percent]" id="itemFormDeduction_${item.id}" value="${initialDeduction}">
         </div>
       `;
       index++;
@@ -422,8 +429,6 @@
   }
 
   function recalcCartTotals() {
-    const applyGlobal = document.getElementById('srApplyGlobalDeduction').checked;
-    const customRate = parseFloat(document.getElementById('srCustomDeductionInput').value) || 0;
     const specialDisc = parseFloat(document.getElementById('srSpecialDiscInput').value) || 0;
 
     let totalItemsCount = 0;
@@ -438,8 +443,11 @@
       totalItemsCount++;
       totalQty += item.qty;
 
-      const standardDeduction = applyGlobal ? (item.customer_deduction || 0) : 0;
-      const totalDeductionPct = Math.min(100, standardDeduction + customRate);
+      let totalDeductionPct = (item.deduction_percent !== undefined && item.deduction_percent !== null)
+        ? parseFloat(item.deduction_percent)
+        : (parseFloat(item.customer_deduction) || 0);
+      if (isNaN(totalDeductionPct) || totalDeductionPct < 0) totalDeductionPct = 0;
+      if (totalDeductionPct > 100) totalDeductionPct = 100;
 
       const basePrice = item.price || 0;
       const unitDeductionAmount = (basePrice * totalDeductionPct / 100);
@@ -456,11 +464,13 @@
       const baseRateEl = document.getElementById('itemBaseRateDisplay_' + id);
       const subtotalEl = document.getElementById('itemSubtotalDisplay_' + id);
       const formQtyEl = document.getElementById('itemFormQty_' + id);
+      const formDedEl = document.getElementById('itemFormDeduction_' + id);
 
       if (sellingRateEl) sellingRateEl.textContent = '৳ ' + unitSellingRate.toLocaleString('en-US');
       if (baseRateEl) baseRateEl.style.display = totalDeductionPct > 0 ? 'inline' : 'none';
       if (subtotalEl) subtotalEl.textContent = Math.round(lineSubtotal).toLocaleString('en-US');
       if (formQtyEl) formQtyEl.value = item.qty;
+      if (formDedEl) formDedEl.value = totalDeductionPct;
     }
 
     const grandSubtotalAfterOffer = Math.max(0, totalGrossSubtotal - totalOfferDiscounts);

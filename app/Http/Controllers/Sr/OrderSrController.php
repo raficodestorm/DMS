@@ -540,7 +540,7 @@ class OrderSrController extends Controller
   // discount check
   public function getProductData($id)
   {
-    $product = Product::findOrFail($id);
+    $product = Product::with('supplier.deductions')->findOrFail($id);
     $today = Carbon::today();
 
     $offer = Offer::where('product_id', $id)
@@ -550,10 +550,21 @@ class OrderSrController extends Controller
       ->whereDate('end_date', '>=', $today)
       ->first();
 
+    $deductionSetting = null;
+    if ($product->supplier) {
+      $deductionSetting = $product->supplier->deductions->where('type', 'main')->first()
+        ?? $product->supplier->deductions->first();
+    }
+    if (!$deductionSetting) {
+      $deductionSetting = \App\Models\Deduction::where('type', 'main')->first()
+        ?? \App\Models\Deduction::first();
+    }
+
     return response()->json([
-      'price' => $product->price,
-      'discount' => $offer ? $offer->discount_amount : 0,
-      'discount_type' => $offer ? $offer->type : 'fixed'
+      'price'              => $product->price,
+      'discount'           => $offer ? $offer->discount_amount : 0,
+      'discount_type'      => $offer ? $offer->type : 'fixed',
+      'customer_deduction' => (float) ($deductionSetting->customer_deduction ?? 0),
     ]);
   }
 
@@ -602,27 +613,20 @@ class OrderSrController extends Controller
 
             /*
              * ---------------------------------------------------------
-             * 2. Get deduction settings for selected supplier
+             * 2. Get fallback deduction settings
              * ---------------------------------------------------------
              */
             $supplierId = $request->supplier_id;
-            $deductionSettings = null;
+            $fallbackDeduction = null;
             if ($supplierId) {
-                $deductionSettings = \App\Models\Deduction::where('supplier_id', $supplierId)->where('type', 'main')->first()
+                $fallbackDeduction = \App\Models\Deduction::where('supplier_id', $supplierId)->where('type', 'main')->first()
                     ?? \App\Models\Deduction::where('supplier_id', $supplierId)->first();
             }
-            if (!$deductionSettings) {
-                $deductionSettings = \App\Models\Deduction::where('type', 'main')->first()
+            if (!$fallbackDeduction) {
+                $fallbackDeduction = \App\Models\Deduction::where('type', 'main')->first()
                     ?? \App\Models\Deduction::first();
             }
-
-            $globalRate = $request->boolean('apply_global')
-                ? ($deductionSettings->customer_deduction ?? 0)
-                : 0;
-
-            $customRate = (float) ($request->applied_custom_deduction ?? 0);
-
-            $totalDeductionPercent = $globalRate + $customRate;
+            $defaultSupplierDeduction = (float) ($fallbackDeduction->customer_deduction ?? 0);
 
             /*
              * ---------------------------------------------------------
@@ -637,10 +641,10 @@ class OrderSrController extends Controller
 
             /*
              * ---------------------------------------------------------
-             * 4. Fetch all products in ONE query.
+             * 4. Fetch all products with supplier deductions in ONE query.
              * ---------------------------------------------------------
              */
-            $products = Product::query()
+            $products = Product::with('supplier.deductions')
                 ->whereIn('id', $productIds)
                 ->get()
                 ->keyBy('id');
@@ -672,7 +676,7 @@ class OrderSrController extends Controller
                 'special_discount'            => $request->special_discount ?? 0,
                 'discount_amount'             => $request->total_discount ?? 0,
                 'net_total'                   => (int) round($request->net_total),
-                'applied_deduction_percent'   => $totalDeductionPercent,
+                'applied_deduction_percent'   => null,
                 'note'                        => $request->note,
                 'order_type'                  => 'field_order',
                 // Snapshot customer info at time of order
@@ -688,7 +692,19 @@ class OrderSrController extends Controller
              * 6. Create Order Items
              * ---------------------------------------------------------
              */
+            $specialDiscount = (float) ($request->special_discount ?? 0);
+            $totalQty = collect($request->products)->sum(function ($item) {
+                return max(0, (int) ($item['qty'] ?? 0));
+            });
+            $unitSpecialDiscount = ($specialDiscount > 0 && $totalQty > 0)
+                ? round($specialDiscount / $totalQty, 2)
+                : 0.0;
+            $remainingSpecialDiscount = $specialDiscount;
+            $itemCount = count($request->products);
+            $loopIndex = 0;
+
             foreach ($request->products as $item) {
+                $loopIndex++;
 
                 $productId = $item['product_id'];
 
@@ -709,10 +725,22 @@ class OrderSrController extends Controller
                 $basePrice = (float) $item['price'];
 
                 /*
-                 * Deduction
+                 * Per-product deduction percent (editable per product card)
+                 */
+                if (isset($item['deduction_percent']) && $item['deduction_percent'] !== '' && $item['deduction_percent'] !== null) {
+                    $itemDeductionPercent = max(0, min(100, (float) $item['deduction_percent']));
+                } else {
+                    $prodDed = $product->supplier
+                        ? ($product->supplier->deductions->where('type', 'main')->first() ?? $product->supplier->deductions->first())
+                        : null;
+                    $itemDeductionPercent = (float) ($prodDed->customer_deduction ?? $defaultSupplierDeduction);
+                }
+
+                /*
+                 * Deduction amount per unit
                  */
                 $deductionAmount = round(
-                    $basePrice * $totalDeductionPercent / 100,
+                    $basePrice * $itemDeductionPercent / 100,
                     2
                 );
 
@@ -724,9 +752,23 @@ class OrderSrController extends Controller
                 );
 
                 /*
-                 * Offer discount
+                 * Offer discount (per unit)
                  */
                 $offerDiscount = (float) ($item['discount'] ?? 0);
+
+                /*
+                 * Proportional special discount for this item (deducted from profit only)
+                 */
+                if ($specialDiscount > 0 && $totalQty > 0) {
+                    if ($loopIndex === $itemCount) {
+                        $itemSpecialDiscount = round($remainingSpecialDiscount, 2);
+                    } else {
+                        $itemSpecialDiscount = round($unitSpecialDiscount * $qty, 2);
+                        $remainingSpecialDiscount = round($remainingSpecialDiscount - $itemSpecialDiscount, 2);
+                    }
+                } else {
+                    $itemSpecialDiscount = 0.0;
+                }
 
                 /*
                  * Final item net amount
@@ -754,11 +796,11 @@ class OrderSrController extends Controller
                  *
                  * Standard formula:
                  *
-                 * Profit = Revenue - Cost
+                 * Net Profit = Revenue - Cost - Proportional Special Discount
                  * -----------------------------------------------------
                  */
                 $profit = round(
-                    $itemNetTotal - $totalPurchaseCost,
+                    $itemNetTotal - $totalPurchaseCost - $itemSpecialDiscount,
                     2
                 );
 
@@ -768,6 +810,8 @@ class OrderSrController extends Controller
                     'quantity'              => $qty,
 
                     'price'                 => $basePrice,
+
+                    'deduction_percent'     => $itemDeductionPercent,
 
                     'unit_deduction_amount' => $deductionAmount,
 

@@ -42,7 +42,7 @@ class OrderController extends Controller
 
   public function getProductData($id)
   {
-    $product = Product::findOrFail($id);
+    $product = Product::with('supplier.deductions')->findOrFail($id);
     $today = Carbon::today();
 
     $offer = Offer::where('product_id', $id)
@@ -52,10 +52,21 @@ class OrderController extends Controller
       ->whereDate('end_date', '>=', $today)
       ->first();
 
+    $deductionSetting = null;
+    if ($product->supplier) {
+      $deductionSetting = $product->supplier->deductions->where('type', 'main')->first()
+        ?? $product->supplier->deductions->first();
+    }
+    if (!$deductionSetting) {
+      $deductionSetting = Deduction::where('type', 'main')->first()
+        ?? Deduction::first();
+    }
+
     return response()->json([
-      'price' => $product->price,
-      'discount' => $offer ? $offer->discount_amount : 0,
-      'discount_type' => $offer ? $offer->type : 'fixed'
+      'price'              => $product->price,
+      'discount'           => $offer ? $offer->discount_amount : 0,
+      'discount_type'      => $offer ? $offer->type : 'fixed',
+      'customer_deduction' => (float) ($deductionSetting->customer_deduction ?? 0),
     ]);
   }
 
@@ -293,7 +304,7 @@ class OrderController extends Controller
              * 3. Fetch products in ONE query
              * ---------------------------------------------------------
              */
-            $products = Product::query()
+            $products = Product::with('supplier.deductions')
                 ->whereIn('id', $productIds)
                 ->get()
                 ->keyBy('id');
@@ -308,6 +319,9 @@ class OrderController extends Controller
                 );
             }
 
+            $hasPerItemDeduction = collect($request->products)->contains(function ($item) {
+                return isset($item['deduction_percent']) && $item['deduction_percent'] !== '' && $item['deduction_percent'] !== null;
+            });
 
             /*
              * ---------------------------------------------------------
@@ -320,7 +334,7 @@ class OrderController extends Controller
                 'special_discount'           => $request->special_discount ?? 0,
                 'discount_amount'            => $request->total_discount ?? 0,
                 'net_total'                  => (int) round($request->net_total),
-                'applied_deduction_percent' => $totalDeductionPercent,
+                'applied_deduction_percent'  => $hasPerItemDeduction ? null : $totalDeductionPercent,
                 'note'                       => $request->note,
             ]);
 
@@ -341,7 +355,19 @@ class OrderController extends Controller
              * 6. Create new Order Items
              * ---------------------------------------------------------
              */
+            $specialDiscount = (float) ($request->special_discount ?? 0);
+            $totalQty = collect($request->products)->sum(function ($item) {
+                return max(0, (int) ($item['qty'] ?? 0));
+            });
+            $unitSpecialDiscount = ($specialDiscount > 0 && $totalQty > 0)
+                ? round($specialDiscount / $totalQty, 2)
+                : 0.0;
+            $remainingSpecialDiscount = $specialDiscount;
+            $itemCount = count($request->products);
+            $loopIndex = 0;
+
             foreach ($request->products as $item) {
+                $loopIndex++;
 
                 $productId = $item['product_id'];
 
@@ -376,11 +402,22 @@ class OrderController extends Controller
 
                 /*
                  * -----------------------------------------------------
-                 * Deduction
+                 * Per-product Deduction
                  * -----------------------------------------------------
                  */
+                if (isset($item['deduction_percent']) && $item['deduction_percent'] !== '' && $item['deduction_percent'] !== null) {
+                    $itemDeductionPercent = max(0, min(100, (float) $item['deduction_percent']));
+                } elseif ($hasPerItemDeduction) {
+                    $prodDed = $product->supplier
+                        ? ($product->supplier->deductions->where('type', 'main')->first() ?? $product->supplier->deductions->first())
+                        : null;
+                    $itemDeductionPercent = (float) ($prodDed->customer_deduction ?? ($deductionSettings->customer_deduction ?? 0));
+                } else {
+                    $itemDeductionPercent = (float) $totalDeductionPercent;
+                }
+
                 $deductionAmount = round(
-                    $basePrice * $totalDeductionPercent / 100,
+                    $basePrice * $itemDeductionPercent / 100,
                     2
                 );
 
@@ -405,6 +442,17 @@ class OrderController extends Controller
                     throw new \RuntimeException(
                         "Invalid discount for product ID: {$productId}"
                     );
+                }
+
+                if ($specialDiscount > 0 && $totalQty > 0) {
+                    if ($loopIndex === $itemCount) {
+                        $itemSpecialDiscount = round($remainingSpecialDiscount, 2);
+                    } else {
+                        $itemSpecialDiscount = round($unitSpecialDiscount * $qty, 2);
+                        $remainingSpecialDiscount = round($remainingSpecialDiscount - $itemSpecialDiscount, 2);
+                    }
+                } else {
+                    $itemSpecialDiscount = 0.0;
                 }
 
 
@@ -446,11 +494,11 @@ class OrderController extends Controller
                  * -----------------------------------------------------
                  * PROFIT
                  *
-                 * Profit = Revenue - Purchase Cost
+                 * Net Profit = Revenue - Purchase Cost - Proportional Special Discount
                  * -----------------------------------------------------
                  */
                 $profit = round(
-                    $itemNetTotal - $totalPurchaseCost,
+                    $itemNetTotal - $totalPurchaseCost - $itemSpecialDiscount,
                     2
                 );
 
@@ -466,6 +514,8 @@ class OrderController extends Controller
                     'quantity'              => $qty,
 
                     'price'                 => $basePrice,
+
+                    'deduction_percent'     => $itemDeductionPercent,
 
                     'unit_deduction_amount' => $deductionAmount,
 

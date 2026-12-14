@@ -244,17 +244,7 @@
         <p>{{ $order->created_at->format('d M Y, h:i A') }}</p>
       </div>
     </div>
-    @if($order->order_type == 'field_order')
-    <div class="info-card">
-      <div class="info-icon-box">
-        <i class="fas fa-percentage"></i>
-      </div>
-      <div class="info-details">
-        <label>Deduction</label>
-        <p>{{ number_format($order->applied_deduction_percent, 2) }} %</p>
-      </div>
-    </div>
-    @endif
+    
 
     @if($order->delivered_at)
     <div class="info-card">
